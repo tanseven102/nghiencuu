@@ -24,7 +24,7 @@ const TRANG_THAI = {
 };
 const VIEC = {
   tao_du_an: 'tạo dự án', sua_du_an: 'sửa dự án', them_bai: 'viết bài', sua_bai: 'sửa bài', xoa_bai: 'xoá bài',
-  binh_luan: 'bình luận', tai_tep: 'tải tệp', moi: 'mời', bo_nguoi: 'bỏ khỏi team', xoa_du_an: 'xoá dự án',
+  binh_luan: 'bình luận', tai_tep: 'tải tệp', moi: 'mời', bo_nguoi: 'bỏ khỏi team', xoa_du_an: 'xoá dự án', tao_link: 'tạo link vào cho', dang_nhap: 'vào web',
 };
 
 const $app = document.getElementById('app');
