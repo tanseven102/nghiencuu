@@ -1,0 +1,402 @@
+// T-NGHIÊN CỨU — giao diện (một trang, điều hướng bằng #). Máy chủ: Edge Function "nghien-cuu".
+(() => {
+'use strict';
+
+const MUC = [
+  { ma: 'tong_quan',   ten: 'Tổng quan',            bt: '🧭', goi: ['Tóm tắt 1 trang: KEY là gì, vì sao lên', 'Kết luận: làm hay không, làm thế nào', 'Số chính: view, sub, tốc độ'] },
+  { ma: 'ngach',       ten: 'Ngách',                bt: '🎯', goi: ['Định nghĩa ngách trong 1 câu', '4 ô: AI XEM · LÀM GÌ · KHÔNG LÀM GÌ · VÌ SAO HỌ BẤM', 'Các dòng đề trong ngách, dòng nào thắng/thua', 'Vì sao ngách còn trống ở thị trường này'] },
+  { ma: 'doi_thu',     ten: 'Đối thủ',              bt: '⚔️', goi: ['Bảng kênh: link, sub, view trung vị, video ≥1M / ≥100K, độ dài', 'Kênh gốc (nước ngoài) và kênh cùng thị trường', 'Ai mạnh nhất, vì sao'] },
+  { ma: 'khan_gia',    ten: 'Khán giả là ai',       bt: '👥', goi: ['Tuổi, giới, nước, giờ xem', 'Họ đang xem kênh nào khác', 'Tâm lý: vì sao họ xem đến hết'] },
+  { ma: 'binh_luan',   ten: 'Bình luận khán giả',   bt: '💬', goi: ['Trích nguyên văn + dịch', 'Học được gì', 'Họ muốn xem gì tiếp', 'Họ chê gì'] },
+  { ma: 'dang_len',    ten: 'Content đang lên',     bt: '📈', goi: ['Video nổ 48 giờ / 7 ngày, VPH', 'Mạch nào đang chạy, mạch nào sắp hết', 'Đề nối tiếp nên làm ngay'] },
+  { ma: 'ben_trong',   ten: 'Bên trong video',      bt: '🎬', goi: ['Khung từng giây 60s đầu, hook', 'Cấu trúc chương, nhịp cắt (giây/cảnh)', 'Giọng (tốc độ), nhạc, chữ trên màn, logo'] },
+  { ma: 'nguon_video', ten: 'Nguồn video',          bt: '🎞️', goi: ['Họ lấy clip ở đâu (kênh nào, kho nào)', 'Có giấy phép không, ghi nguồn thế nào', 'Mình lấy nguồn ở đâu cho an toàn'] },
+  { ma: 'tieu_de',     ten: 'Tiêu đề',              bt: '✍️', goi: ['Danh sách tiêu đề + view', 'Công thức / cấu trúc tiêu đề', 'Từ khoá, đuôi cố định, độ dài'] },
+  { ma: 'thumbnail',   ten: 'Thumbnail',            bt: '🖼️', goi: ['Ảnh ghép bìa đối thủ', 'Bố cục, màu, chữ, nhân vật', 'Bìa nào ăn, bìa nào rủi ro'] },
+  { ma: 'kiem_tien',   ten: 'Kiếm tiền & rủi ro',   bt: '💰', goi: ['RPM ước tính, có bật kiếm tiền không', 'Rủi ro chính sách (dùng lại, bìa, bản quyền)', 'Cách giảm rủi ro'] },
+  { ma: 'ke_hoach',    ten: 'Kế hoạch làm',         bt: '🚀', goi: ['Có làm không, app nào làm', 'Khuôn video của mình', '5 đề đầu tiên', 'Câu cần anh chốt'] },
+  { ma: 'tai_lieu',    ten: 'Tài liệu',             bt: '📎', goi: ['PDF, bảng tính, ảnh, file số liệu thô'] },
+];
+const MUC_TEN = Object.fromEntries(MUC.map((m) => [m.ma, m]));
+const TRANG_THAI = {
+  dang_nghien_cuu: ['Đang nghiên cứu', 'tim'], dang_thu: ['Đang thử', 'vang'], dang_lam: ['Đang làm', 'xanh'],
+  tam_dung: ['Tạm dừng', ''], bo: ['Bỏ', 'do'],
+};
+const VIEC = {
+  tao_du_an: 'tạo dự án', sua_du_an: 'sửa dự án', them_bai: 'viết bài', sua_bai: 'sửa bài', xoa_bai: 'xoá bài',
+  binh_luan: 'bình luận', tai_tep: 'tải tệp', moi: 'mời', bo_nguoi: 'bỏ khỏi team', xoa_du_an: 'xoá dự án',
+};
+
+const $app = document.getElementById('app');
+// Phiên trao qua #phien=... (máy chính mở thử giao diện) → cất vào máy rồi xoá khỏi thanh địa chỉ.
+if (/^#phien=nc_/.test(location.hash)) {
+  localStorage.setItem('nc_phien', location.hash.slice(7));
+  history.replaceState(null, '', location.pathname + location.search + '#/');
+}
+let phien = localStorage.getItem('nc_phien') || '';
+let toi = null;
+let dl = null;           // dữ liệu dự án đang mở
+let linkTep = {};        // đường dẫn kho → link ký tạm
+
+// ───────── tiện ích ─────────
+const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tenNguoi = (ten, email) => (email === 'may@tanseven' ? 'Claude (máy chính)' : ten || email);
+const so = (n) => Number(n || 0).toLocaleString('vi-VN');
+function luc(t) {
+  if (!t) return '';
+  const d = new Date(t), g = (Date.now() - d) / 1000;
+  if (g < 60) return 'vừa xong';
+  if (g < 3600) return Math.floor(g / 60) + ' phút trước';
+  if (g < 86400) return Math.floor(g / 3600) + ' giờ trước';
+  if (g < 86400 * 7) return Math.floor(g / 86400) + ' ngày trước';
+  return d.toLocaleDateString('vi-VN');
+}
+function av(ten, anh, nho) {
+  const c = nho ? 'av nho' : 'av';
+  if (anh) return `<img class="${c}" src="${e(anh)}" alt="" referrerpolicy="no-referrer">`;
+  const chu = (String(ten || '?').replace(/[^\p{L}\s]/gu, '').trim() || '?').split(/\s+/).map((x) => x[0]).slice(-2).join('').toUpperCase();
+  return `<span class="${c}">${e(chu)}</span>`;
+}
+function bao(s) {
+  const d = document.createElement('div'); d.className = 'thong-bao'; d.textContent = s;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2800);
+}
+async function goi(hanh, du = {}) {
+  const r = await fetch(NC.api, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: NC.khoa, Authorization: 'Bearer ' + NC.khoa },
+    body: JSON.stringify({ hanh, phien, ...du }),
+  });
+  const j = await r.json().catch(() => ({ loi: 'máy chủ trả lời lạ' }));
+  if (r.status === 401 && hanh !== 'vao') { dangXuat(true); throw new Error('Phiên hết hạn'); }
+  if (!r.ok) throw Object.assign(new Error(j.loi || 'Lỗi ' + r.status), { du: j });
+  return j;
+}
+function mdRa(text) {
+  const t = String(text || '').replace(/nc:\/\/([^\s)"'<>]+)/g, (m, p) => linkTep[decodeURIComponent(p)] || linkTep[p] || '#tep-het-han');
+  const html = DOMPurify.sanitize(marked.parse(t, { gfm: true, breaks: false }), { ADD_ATTR: ['target'] });
+  return html.replace(/<a href="http/g, '<a target="_blank" rel="noopener" href="http');
+}
+function laChu() { return toi && toi.vai === 'chu'; }
+
+// ───────── khung ─────────
+function khung(noi, dang) {
+  $app.innerHTML = `
+    <header class="top">
+      <a class="logo" href="#/"><span class="dau">NC</span><span>T-NGHIÊN CỨU <small>· Tân Seven</small></span></a>
+      <nav class="giua">
+        <a href="#/" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
+        <a href="#/team" class="${dang === 'team' ? 'dang' : ''}">Team</a>
+      </nav>
+      <button class="nut nhe nho" id="doiNen" title="Đổi nền sáng / tối">${document.documentElement.dataset.nen === 'toi' ? '☀️' : '🌙'}</button>
+      <div class="nguoi-toi">${av(toi?.ten || toi?.email, toi?.anh)}
+        <button class="nut nhe nho" id="ra">Đăng xuất</button></div>
+    </header>
+    <main class="trang">${noi}</main>`;
+  document.getElementById('ra').onclick = () => dangXuat();
+  document.getElementById('doiNen').onclick = () => {
+    const toiNen = document.documentElement.dataset.nen === 'toi';
+    if (toiNen) delete document.documentElement.dataset.nen; else document.documentElement.dataset.nen = 'toi';
+    localStorage.setItem('nc_nen', toiNen ? 'sang' : 'toi');
+    document.getElementById('doiNen').textContent = toiNen ? '🌙' : '☀️';
+  };
+}
+
+// ───────── đăng nhập ─────────
+function manDangNhap(thongBao) {
+  $app.innerHTML = `
+    <div class="dn"><div class="o">
+      <div class="logo"><span class="dau">NC</span></div>
+      <h1>T-NGHIÊN CỨU</h1>
+      <p class="phu">Nơi team Tân Seven nghiên cứu ngách, đối thủ và khán giả trước khi làm kênh.</p>
+      <div id="nutGoogle"></div>
+      <p class="phu" style="font-size:12.5px">${thongBao || 'Chỉ email được mời mới vào được. Chưa có lời mời thì nhắn anh Tân.'}</p>
+    </div></div>`;
+  if (!NC.google) { document.getElementById('nutGoogle').innerHTML = '<span class="chip vang">Đang cài đăng nhập Google, quay lại sau</span>'; return; }
+  const ve = () => {
+    google.accounts.id.initialize({ client_id: NC.google, ux_mode: 'popup', callback: async (r) => {
+      try {
+        const j = await goi('vao', { id_token: r.credential });
+        phien = j.phien; localStorage.setItem('nc_phien', phien); toi = j.nguoi; diTheoDuong();
+      } catch (err) {
+        if (err.du && err.du.loi === 'chua_duoc_moi') manDangNhap(`<span class="chip do">${e(err.du.email)} chưa được mời</span><br><br>Nhắn anh Tân thêm email này vào team rồi đăng nhập lại.`);
+        else manDangNhap(`<span class="chip do">${e(err.message)}</span>`);
+      }
+    } });
+    google.accounts.id.renderButton(document.getElementById('nutGoogle'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'vi', width: 300 });
+  };
+  if (window.google && google.accounts) return ve();
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ve;
+  document.head.appendChild(s);
+}
+async function dangXuat(hetHan) {
+  if (!hetHan) { try { await goi('ra'); } catch (_) { /* bỏ qua */ } }
+  phien = ''; toi = null; localStorage.removeItem('nc_phien');
+  try { google.accounts.id.disableAutoSelect(); } catch (_) { /* bỏ qua */ }
+  manDangNhap(hetHan ? 'Phiên đã hết hạn, đăng nhập lại.' : '');
+}
+
+// ───────── trang chủ: danh sách dự án ─────────
+async function trangChu() {
+  khung('<div class="dang-tai">Đang tải dự án…</div>', 'du_an');
+  const j = await goi('tong_quan');
+  toi = j.nguoi;
+  const the = j.du_an.map((d) => {
+    const dem = d.dem || {}, xong = MUC.filter((m) => dem[m.ma] || (m.ma === 'tai_lieu' && Number(d.so_tep))).length;
+    const tt = TRANG_THAI[d.trang_thai] || TRANG_THAI.dang_nghien_cuu;
+    const bia = d.anh_bia && j.anh[d.anh_bia] ? `style="background-image:url('${e(j.anh[d.anh_bia])}')"` : '';
+    return `<a class="the" href="#/du-an/${e(d.ma)}">
+      <div class="bia" ${bia}><span class="tt chip ${tt[1]}">${tt[0]}</span></div>
+      <div class="than">
+        <div class="hang-chip">${d.thi_truong ? `<span class="chip">🌏 ${e(d.thi_truong)}</span>` : ''}${(d.nhan || []).slice(0, 3).map((n) => `<span class="chip">${e(n)}</span>`).join('')}</div>
+        <h3>${e(d.ten)}</h3>
+        <div class="mt">${e(d.mo_ta || '')}</div>
+        <div><div class="phu" style="font-size:12px;margin-bottom:4px">Đã có ${xong}/${MUC.length} mục</div><div class="tien-do"><i style="width:${Math.round(xong / MUC.length * 100)}%"></i></div></div>
+        <div class="chan"><span>${so(Object.values(dem).reduce((a, b) => a + Number(b), 0))} bài · ${so(d.so_tep)} tệp</span><span>Cập nhật ${luc(d.sua_luc)}</span></div>
+      </div></a>`;
+  }).join('');
+  const hd = j.hoat_dong.map((h) => {
+    const c = h.chi_tiet || {};
+    const vat = c.tieu_de ? `«${e(c.tieu_de)}»` : c.ten ? `«${e(c.ten)}»` : c.email ? e(c.email) : '';
+    const noi = c.du_an && c.ten_du_an ? ` trong <a href="#/du-an/${e(c.du_an)}">${e(c.ten_du_an)}</a>` : '';
+    return `<div class="hd">${av(tenNguoi(h.ten, h.email), h.anh, true)}<div><b>${e(tenNguoi(h.ten, h.email))}</b> ${VIEC[h.viec] || e(h.viec)} ${vat}${noi}<div class="luc">${luc(h.luc)}</div></div></div>`;
+  }).join('') || '<div class="phu">Chưa có hoạt động.</div>';
+  khung(`
+    <div class="dau-trang">
+      <div><h1>Dự án nghiên cứu</h1><div class="phu">Mỗi dự án là một NGÁCH. Bên trong có đủ các mục từ ngách, đối thủ, khán giả đến tiêu đề và thumbnail.</div></div>
+      <button class="nut chinh" id="moi">＋ Dự án mới</button>
+    </div>
+    <div class="hai-cot"><div class="luoi">${the}<div class="the the-moi" id="moi2">＋ Tạo dự án nghiên cứu mới</div></div>
+    <aside class="hop hoat-dong"><h2>Hoạt động gần đây</h2>${hd}</aside></div>`, 'du_an');
+  document.getElementById('moi').onclick = document.getElementById('moi2').onclick = () => hopDuAn();
+}
+
+// ───────── hộp tạo / sửa dự án ─────────
+function hopDuAn(d) {
+  const m = document.createElement('div'); m.className = 'man';
+  const opt = Object.entries(TRANG_THAI).map(([k, v]) => `<option value="${k}" ${d && d.trang_thai === k ? 'selected' : ''}>${v[0]}</option>`).join('');
+  m.innerHTML = `<div class="hoi hep"><header><h2>${d ? 'Sửa dự án' : 'Dự án nghiên cứu mới'}</h2><button class="nut nhe nho" data-dong>✕</button></header>
+    <div class="ruot">
+      <label>Tên dự án (tên ngách)</label><input type="text" id="fTen" value="${e(d?.ten || '')}" placeholder="vd: KEY Hàn Quốc – phim tài liệu du lịch">
+      <label>Mô tả ngắn</label><textarea id="fMoTa" style="min-height:90px;font-family:var(--font)">${e(d?.mo_ta || '')}</textarea>
+      <div class="hang"><div style="flex:1"><label>Thị trường</label><input type="text" id="fThi" value="${e(d?.thi_truong || '')}" placeholder="Hàn Quốc"></div>
+      <div style="flex:1"><label>Trạng thái</label><select id="fTT">${opt}</select></div></div>
+      <label>Nhãn (cách nhau bằng dấu phẩy)</label><input type="text" id="fNhan" value="${e((d?.nhan || []).join(', '))}" placeholder="tài liệu, du lịch, clip ghép">
+      <label>Ảnh bìa dự án</label><input type="file" id="fBia" accept="image/*">
+    </div>
+    <footer>${d && laChu() ? '<button class="nut do" id="xoaDA" style="margin-right:auto">Xoá dự án</button>' : ''}<button class="nut" data-dong>Huỷ</button><button class="nut chinh" id="luuDA">Lưu</button></footer></div>`;
+  document.body.appendChild(m);
+  m.querySelectorAll('[data-dong]').forEach((b) => (b.onclick = () => m.remove()));
+  m.querySelector('#fTen').focus();
+  m.querySelector('#luuDA').onclick = async (ev) => {
+    ev.target.disabled = true;
+    try {
+      let anh_bia = null;
+      const f = m.querySelector('#fBia').files[0];
+      if (f) anh_bia = (await taiLen(f, d?.id, false)).duong_dan;
+      const j = await goi('luu_du_an', { id: d?.id, ten: m.querySelector('#fTen').value, mo_ta: m.querySelector('#fMoTa').value,
+        thi_truong: m.querySelector('#fThi').value, trang_thai: m.querySelector('#fTT').value, anh_bia,
+        nhan: m.querySelector('#fNhan').value.split(',').map((x) => x.trim()).filter(Boolean) });
+      m.remove(); bao('Đã lưu dự án');
+      location.hash = '#/du-an/' + j.du_an.ma; if (d) diTheoDuong();
+    } catch (err) { bao(err.message); ev.target.disabled = false; }
+  };
+  const x = m.querySelector('#xoaDA');
+  if (x) x.onclick = async () => {
+    if (!confirm(`Xoá hẳn dự án «${d.ten}» và mọi bài bên trong?`)) return;
+    try { await goi('xoa_du_an', { id: d.id }); m.remove(); location.hash = '#/'; bao('Đã xoá'); } catch (err) { bao(err.message); }
+  };
+}
+
+// ───────── tải tệp ─────────
+async function taiLen(file, du_an_id, dinh_kem = true) {
+  const x = await goi('xin_tai_len', { ten: file.name, du_an_id });
+  const r = await fetch(x.link_tai_len, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'false' }, body: file });
+  if (!r.ok) throw new Error('Tải lên lỗi ' + r.status);
+  const c = await goi('xac_nhan_tep', { duong_dan: x.duong_dan, ten: file.name, loai: file.type, co: file.size, dinh_kem });
+  linkTep[x.duong_dan] = c.link;
+  return { duong_dan: x.duong_dan, link: c.link, tep: c.tep };
+}
+
+// ───────── trang dự án ─────────
+async function trangDuAn(ma, muc) {
+  if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', 'du_an');
+  dl = await goi('du_an', { ma });
+  linkTep = { ...linkTep, ...dl.link };
+  if (!toi) toi = (await goi('toi')).nguoi;
+  muc = MUC_TEN[muc] ? muc : 'tong_quan';
+  const d = dl.du_an, tt = TRANG_THAI[d.trang_thai] || TRANG_THAI.dang_nghien_cuu;
+  const dem = {}; dl.bai.forEach((b) => (dem[b.muc] = (dem[b.muc] || 0) + 1));
+  const ben = `<aside class="ben">
+    <div class="ten-da">${e(d.ten)}</div>
+    <div class="hang-chip" style="margin-top:6px"><span class="chip ${tt[1]}">${tt[0]}</span>${d.thi_truong ? `<span class="chip">🌏 ${e(d.thi_truong)}</span>` : ''}</div>
+    <ul class="muc-ds">${MUC.map((m, i) => `<li><a href="#/du-an/${e(ma)}/${m.ma}" class="${m.ma === muc ? 'dang' : ''} ${dem[m.ma] || (m.ma === 'tai_lieu' && dl.tep.length) ? 'co' : ''}">
+      <span class="stt">${i + 1}</span>${m.ten}<span class="dem">${dem[m.ma] || ''}</span></a></li>`).join('')}</ul>
+    <div style="margin-top:14px;display:flex;gap:6px"><button class="nut nho" id="suaDA">Sửa dự án</button><button class="nut nho nhe" onclick="window.print()">In / PDF</button></div>
+  </aside>`;
+  const m = MUC_TEN[muc];
+  const baiMuc = dl.bai.filter((b) => b.muc === muc);
+  let than = `<div class="dau-muc">
+      <div class="duong"><a href="#/">Dự án</a> / ${e(d.ten)} / ${m.ten}</div>
+      <div class="hang" style="justify-content:space-between;align-items:flex-start"><h1>${m.bt} ${m.ten}</h1><button class="nut chinh" id="vietBai">＋ Viết bài</button></div>
+      ${muc === 'tong_quan' && d.mo_ta ? `<div class="phu" style="font-size:15px;margin-top:6px">${e(d.mo_ta)}</div>` : ''}
+      <div class="goi-y"><b>Mục này cần trả lời:</b><ul>${m.goi.map((g) => `<li>${e(g)}</li>`).join('')}</ul></div>
+    </div>`;
+  if (muc === 'tong_quan') {
+    than += `<div class="tong-muc">${MUC.slice(1).map((x) => `<a href="#/du-an/${e(ma)}/${x.ma}"><span class="bt">${x.bt}</span><div><div class="t">${x.ten}</div><div class="s">${dem[x.ma] ? dem[x.ma] + ' bài' : x.ma === 'tai_lieu' && dl.tep.length ? dl.tep.length + ' tệp' : 'Chưa có'}</div></div></a>`).join('')}</div>`;
+  }
+  if (muc === 'tai_lieu') {
+    than += `<div class="hop" style="margin-bottom:18px"><div class="hang" style="justify-content:space-between"><h2 style="margin:0">Tệp đính kèm</h2>
+      <label class="nut nho" style="margin:0">⬆ Tải tệp lên<input type="file" id="tepMoi" multiple hidden></label></div>
+      <div class="tep-ds" style="margin-top:12px">${dl.tep.map((t) => `<div class="tep"><span>${/pdf/i.test(t.loai || t.ten) ? '📕' : /image/.test(t.loai || '') ? '🖼️' : '📄'}</span>
+        <span class="ten">${e(t.ten)}</span><span class="phu" style="font-size:12px">${t.co ? (t.co / 1048576).toFixed(1) + ' MB · ' : ''}${luc(t.luc)}</span>
+        <a class="nut nho" href="${e(linkTep[t.duong_dan] || '#')}" target="_blank" rel="noopener">Mở</a>
+        ${laChu() || t.tai_boi === toi.email ? `<button class="nut nho nhe do" data-xoa-tep="${e(t.id)}">Xoá</button>` : ''}</div>`).join('') || '<div class="phu">Chưa có tệp.</div>'}</div></div>`;
+  }
+  than += baiMuc.map((b) => `<article class="bai" id="bai-${e(b.id)}">
+      <header>${av(tenNguoi(b.ten_tac_gia, b.tac_gia), b.anh_tac_gia)}<h3>${b.ghim ? '📌 ' : ''}${e(b.tieu_de)}</h3>
+        <span class="meta">${e(tenNguoi(b.ten_tac_gia, b.tac_gia))} · ${luc(b.sua_luc)}</span>
+        <button class="nut nho nhe" data-sua="${e(b.id)}">Sửa</button>
+        ${laChu() || b.tac_gia === toi.email ? `<button class="nut nho nhe do" data-xoa="${e(b.id)}">Xoá</button>` : ''}</header>
+      <div class="noi md">${mdRa(b.noi_dung)}</div>
+      <footer>${(b.binh_luan || []).map((c) => `<div class="bl">${av(tenNguoi(c.ten, c.email), c.anh, true)}<div><span class="ten">${e(tenNguoi(c.ten, c.email))}</span><span class="luc">${luc(c.luc)}</span><div>${e(c.noi_dung)}</div></div></div>`).join('')}
+        <form class="o-bl" data-bl="${e(b.id)}"><input type="text" placeholder="Góp ý cho bài này…"><button class="nut nho">Gửi</button></form></footer>
+    </article>`).join('') || (muc !== 'tong_quan' && muc !== 'tai_lieu' ? `<div class="rong">Mục «${m.ten}» chưa có bài nào.<br><br><button class="nut chinh" id="vietBai2">＋ Viết bài đầu tiên</button></div>` : '');
+  khung(`<div class="da">${ben}<section>${than}</section></div>`, 'du_an');
+
+  document.getElementById('suaDA').onclick = () => hopDuAn(d);
+  document.getElementById('vietBai').onclick = () => hopBai(null, muc);
+  const v2 = document.getElementById('vietBai2'); if (v2) v2.onclick = () => hopBai(null, muc);
+  document.querySelectorAll('[data-sua]').forEach((x) => (x.onclick = () => hopBai(dl.bai.find((b) => b.id === x.dataset.sua), muc)));
+  document.querySelectorAll('[data-xoa]').forEach((x) => (x.onclick = async () => {
+    if (!confirm('Xoá bài này?')) return;
+    try { await goi('xoa_bai', { id: x.dataset.xoa }); bao('Đã xoá bài'); trangDuAn(ma, muc); } catch (err) { bao(err.message); }
+  }));
+  document.querySelectorAll('[data-xoa-tep]').forEach((x) => (x.onclick = async () => {
+    if (!confirm('Xoá tệp này?')) return;
+    try { await goi('xoa_tep', { id: x.dataset.xoaTep }); bao('Đã xoá tệp'); trangDuAn(ma, muc); } catch (err) { bao(err.message); }
+  }));
+  document.querySelectorAll('[data-bl]').forEach((f) => (f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const i = f.querySelector('input'); if (!i.value.trim()) return;
+    try { await goi('binh_luan', { bai_id: f.dataset.bl, noi_dung: i.value }); trangDuAn(ma, muc); } catch (err) { bao(err.message); }
+  }));
+  const tm = document.getElementById('tepMoi');
+  if (tm) tm.onchange = async () => {
+    for (const f of tm.files) { bao('Đang tải ' + f.name + '…'); try { await taiLen(f, d.id); } catch (err) { bao(err.message); } }
+    trangDuAn(ma, muc);
+  };
+  window.scrollTo(0, 0);
+}
+
+// ───────── hộp viết / sửa bài ─────────
+function hopBai(b, muc) {
+  const m = document.createElement('div'); m.className = 'man';
+  const opt = MUC.map((x) => `<option value="${x.ma}" ${(b?.muc || muc) === x.ma ? 'selected' : ''}>${x.ten}</option>`).join('');
+  m.innerHTML = `<div class="hoi"><header><h2>${b ? 'Sửa bài' : 'Viết bài mới'}</h2><button class="nut nhe nho" data-dong>✕</button></header>
+    <div class="ruot">
+      <div class="hang"><div style="flex:2"><label>Tiêu đề bài</label><input type="text" id="bTD" value="${e(b?.tieu_de || '')}" placeholder="vd: Công thức tiêu đề của 세계 곳곳 진짜 삶"></div>
+      <div style="flex:1"><label>Mục</label><select id="bMuc">${opt}</select></div></div>
+      <div class="tab"><button class="dang" data-tab="viet">Viết</button><button data-tab="xem">Xem trước</button></div>
+      <div id="khungViet">
+        <div class="cong-cu">
+          <label class="nut nho" style="margin:0">🖼️ Chèn ảnh<input type="file" id="bAnh" accept="image/*" multiple hidden></label>
+          <label class="nut nho" style="margin:0">📎 Đính kèm tệp<input type="file" id="bTep" multiple hidden></label>
+          <button class="nut nho nhe" data-chen="| Cột 1 | Cột 2 | Cột 3 |\n|---|---|---|\n|  |  |  |\n">▦ Bảng</button>
+          <button class="nut nho nhe" data-chen="> ">❝ Trích</button>
+          <button class="nut nho nhe" data-chen="## ">H2</button>
+          <span class="phu" style="font-size:12px;align-self:center">Viết bằng Markdown · dán link YouTube để dẫn nguồn</span>
+        </div>
+        <textarea id="bND" placeholder="Viết nội dung nghiên cứu…">${e(b?.noi_dung || '')}</textarea>
+      </div>
+      <div id="khungXem" class="xem-thu md" hidden></div>
+      <label class="hang" style="font-weight:500"><input type="checkbox" id="bGhim" ${b?.ghim ? 'checked' : ''}> Ghim lên đầu mục</label>
+    </div>
+    <footer><button class="nut" data-dong>Huỷ</button><button class="nut chinh" id="luuBai">${b ? 'Lưu' : 'Đăng bài'}</button></footer></div>`;
+  document.body.appendChild(m);
+  const ta = m.querySelector('#bND');
+  const chen = (s) => { const a = ta.selectionStart; ta.value = ta.value.slice(0, a) + s + ta.value.slice(ta.selectionEnd); ta.focus(); ta.selectionStart = ta.selectionEnd = a + s.length; };
+  m.querySelectorAll('[data-dong]').forEach((x) => (x.onclick = () => { if (ta.value === (b?.noi_dung || '') || confirm('Bỏ bài đang viết?')) m.remove(); }));
+  m.querySelectorAll('[data-chen]').forEach((x) => (x.onclick = () => chen(x.dataset.chen.replace(/\\n/g, '\n'))));
+  m.querySelectorAll('[data-tab]').forEach((x) => (x.onclick = () => {
+    m.querySelectorAll('[data-tab]').forEach((y) => y.classList.toggle('dang', y === x));
+    const xem = x.dataset.tab === 'xem';
+    m.querySelector('#khungViet').hidden = xem; m.querySelector('#khungXem').hidden = !xem;
+    if (xem) m.querySelector('#khungXem').innerHTML = mdRa(ta.value) || '<p class="phu">Chưa có gì.</p>';
+  }));
+  const tai = async (input, anh) => {
+    for (const f of input.files) {
+      bao('Đang tải ' + f.name + '…');
+      try { const r = await taiLen(f, dl.du_an.id); chen(anh ? `\n![${f.name}](nc://${r.duong_dan})\n` : `\n[📎 ${f.name}](nc://${r.duong_dan})\n`); }
+      catch (err) { bao(err.message); }
+    }
+    input.value = '';
+  };
+  m.querySelector('#bAnh').onchange = (ev) => tai(ev.target, true);
+  m.querySelector('#bTep').onchange = (ev) => tai(ev.target, false);
+  ta.addEventListener('paste', async (ev) => {
+    const f = [...(ev.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+    if (!f) return;
+    ev.preventDefault(); bao('Đang dán ảnh…');
+    try { const r = await taiLen(f, dl.du_an.id); chen(`\n![ảnh](nc://${r.duong_dan})\n`); } catch (err) { bao(err.message); }
+  });
+  m.querySelector('#bTD').focus();
+  m.querySelector('#luuBai').onclick = async (ev) => {
+    ev.target.disabled = true;
+    try {
+      const muc2 = m.querySelector('#bMuc').value;
+      await goi('luu_bai', { id: b?.id, du_an_id: dl.du_an.id, muc: muc2, tieu_de: m.querySelector('#bTD').value, noi_dung: ta.value, ghim: m.querySelector('#bGhim').checked });
+      m.remove(); bao(b ? 'Đã lưu bài' : 'Đã đăng bài');
+      if (location.hash === `#/du-an/${dl.du_an.ma}/${muc2}`) trangDuAn(dl.du_an.ma, muc2); else location.hash = `#/du-an/${dl.du_an.ma}/${muc2}`;
+    } catch (err) { bao(err.message); ev.target.disabled = false; }
+  };
+}
+
+// ───────── team ─────────
+async function trangTeam() {
+  khung('<div class="dang-tai">Đang tải team…</div>', 'team');
+  const j = await goi('team');
+  toi = j.toi;
+  const hang = j.team.map((t) => `<tr><td><div class="hang">${av(t.ten || t.email, t.anh)}<div><b>${e(t.ten || '—')}</b><div class="phu" style="font-size:12.5px">${e(t.email)}</div></div></div></td>
+      <td>${t.vai === 'chu' ? '<span class="chip tim">Chủ</span>' : '<span class="chip">Thành viên</span>'}</td>
+      <td class="so">${so(t.so_bai)}</td>
+      <td class="phu">${t.lan_cuoi ? luc(t.lan_cuoi) : '<span class="chip vang">Chưa đăng nhập</span>'}</td>
+      <td style="text-align:right">${laChu() && t.email !== toi.email ? `<button class="nut nho nhe do" data-bo="${e(t.email)}">Bỏ</button>` : ''}</td></tr>`).join('');
+  khung(`
+    <div class="dau-trang"><div><h1>Team nghiên cứu</h1><div class="phu">Người trong team đăng nhập bằng Google đúng email được mời. Ai cũng viết, sửa bài được; chủ mới mời, bỏ người và xoá dự án.</div></div></div>
+    ${laChu() ? `<div class="hop" style="margin-bottom:20px"><h2>Mời người vào team</h2>
+      <form id="fMoi" class="hang"><input type="email" id="mEmail" placeholder="email Gmail của người được mời" required style="flex:1">
+      <select id="mVai" style="width:160px"><option value="thanh_vien">Thành viên</option><option value="chu">Chủ</option></select>
+      <button class="nut chinh">Mời</button></form>
+      <div class="phu" style="font-size:12.5px;margin-top:8px">Mời xong gửi họ link <b>${e(location.origin + location.pathname)}</b> để đăng nhập.</div></div>` : ''}
+    <div class="hop"><table class="bang"><thead><tr><th>Người</th><th>Vai</th><th>Bài viết</th><th>Lần cuối vào</th><th></th></tr></thead><tbody>${hang}</tbody></table></div>`, 'team');
+  const f = document.getElementById('fMoi');
+  if (f) f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await goi('moi', { email: document.getElementById('mEmail').value, vai: document.getElementById('mVai').value });
+      bao('Đã mời'); trangTeam();
+      try { await navigator.clipboard.writeText(location.origin + location.pathname); bao('Đã mời · đã chép link web để gửi họ'); } catch (_) { /* bỏ qua */ }
+    } catch (err) { bao(err.message); }
+  };
+  document.querySelectorAll('[data-bo]').forEach((x) => (x.onclick = async () => {
+    if (!confirm('Bỏ ' + x.dataset.bo + ' khỏi team?')) return;
+    try { await goi('bo_nguoi', { email: x.dataset.bo }); bao('Đã bỏ'); trangTeam(); } catch (err) { bao(err.message); }
+  }));
+}
+
+// ───────── điều hướng ─────────
+async function diTheoDuong() {
+  if (!phien) return manDangNhap();
+  const p = location.hash.replace(/^#\/?/, '').split('/');
+  try {
+    if (p[0] === 'du-an' && p[1]) await trangDuAn(decodeURIComponent(p[1]), p[2]);
+    else if (p[0] === 'team') await trangTeam();
+    else await trangChu();
+  } catch (err) {
+    if (phien) khung(`<div class="rong">${e(err.message)}<br><br><a class="nut" href="#/">Về trang dự án</a></div>`, '');
+  }
+}
+window.addEventListener('hashchange', diTheoDuong);
+diTheoDuong();
+})();
