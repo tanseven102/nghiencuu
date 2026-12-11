@@ -34,6 +34,9 @@ if (/^#phien=nc_/.test(location.hash)) {
   history.replaceState(null, '', location.pathname + location.search + '#/');
 }
 let phien = localStorage.getItem('nc_phien') || '';
+// Link vào riêng #vao=nv_... (anh Tân tạo ở trang Team) → đổi lấy phiên rồi xoá khỏi thanh địa chỉ.
+const maVao = /^#vao=(nv_[\w-]+)/.exec(location.hash);
+if (maVao) history.replaceState(null, '', location.pathname + location.search + '#/');
 let toi = null;
 let dl = null;           // dữ liệu dự án đang mở
 let linkTep = {};        // đường dẫn kho → link ký tạm
@@ -68,7 +71,7 @@ async function goi(hanh, du = {}) {
     body: JSON.stringify({ hanh, phien, ...du }),
   });
   const j = await r.json().catch(() => ({ loi: 'máy chủ trả lời lạ' }));
-  if (r.status === 401 && hanh !== 'vao') { dangXuat(true); throw new Error('Phiên hết hạn'); }
+  if (r.status === 401 && hanh !== 'vao' && hanh !== 'vao_ma') { dangXuat(true); throw new Error('Phiên hết hạn'); }
   if (!r.ok) throw Object.assign(new Error(j.loi || 'Lỗi ' + r.status), { du: j });
   return j;
 }
@@ -112,7 +115,7 @@ function manDangNhap(thongBao) {
       <div id="nutGoogle"></div>
       <p class="phu" style="font-size:12.5px">${thongBao || 'Chỉ email được mời mới vào được. Chưa có lời mời thì nhắn anh Tân.'}</p>
     </div></div>`;
-  if (!NC.google) { document.getElementById('nutGoogle').innerHTML = '<span class="chip vang">Đang cài đăng nhập Google, quay lại sau</span>'; return; }
+  if (!NC.google) { document.getElementById('nutGoogle').innerHTML = '<span class="chip vang">Vào bằng link riêng anh Tân gửi</span>'; return; }
   const ve = () => {
     google.accounts.id.initialize({ client_id: NC.google, ux_mode: 'popup', callback: async (r) => {
       try {
@@ -353,6 +356,20 @@ function hopBai(b, muc) {
 }
 
 // ───────── team ─────────
+async function taoLink(email) {
+  try {
+    const j = await goi('tao_link', { email });
+    const link = location.origin + location.pathname + '#vao=' + j.ma;
+    const o = document.getElementById('oLink');
+    if (o) o.innerHTML = `<div class="hop" style="margin-bottom:20px"><h2>Link vào của ${e(email)}</h2>
+      <div class="hang"><input id="lVao" readonly value="${e(link)}" style="flex:1"><button class="nut chinh" id="chepLink">Chép</button></div>
+      <div class="phu" style="font-size:12.5px;margin-top:8px">Gửi link này cho đúng người đó. Dùng 1 lần, hạn 7 ngày. Họ mất link thì bấm 🔗 tạo link mới.</div></div>`;
+    const chep = async () => { try { await navigator.clipboard.writeText(link); bao('Đã chép link vào của ' + email); } catch (_) { document.getElementById('lVao').select(); } };
+    document.getElementById('chepLink').onclick = chep;
+    chep();
+  } catch (err) { bao(err.message); }
+}
+
 async function trangTeam() {
   khung('<div class="dang-tai">Đang tải team…</div>', 'team');
   const j = await goi('team');
@@ -361,24 +378,26 @@ async function trangTeam() {
       <td>${t.vai === 'chu' ? '<span class="chip tim">Chủ</span>' : '<span class="chip">Thành viên</span>'}</td>
       <td class="so">${so(t.so_bai)}</td>
       <td class="phu">${t.lan_cuoi ? luc(t.lan_cuoi) : '<span class="chip vang">Chưa đăng nhập</span>'}</td>
-      <td style="text-align:right">${laChu() && t.email !== toi.email ? `<button class="nut nho nhe do" data-bo="${e(t.email)}">Bỏ</button>` : ''}</td></tr>`).join('');
+      <td style="text-align:right;white-space:nowrap">${laChu() ? `<button class="nut nho" data-link="${e(t.email)}">🔗 Link vào</button> ` : ''}${laChu() && t.email !== toi.email ? `<button class="nut nho nhe do" data-bo="${e(t.email)}">Bỏ</button>` : ''}</td></tr>`).join('');
   khung(`
-    <div class="dau-trang"><div><h1>Team nghiên cứu</h1><div class="phu">Người trong team đăng nhập bằng Google đúng email được mời. Ai cũng viết, sửa bài được; chủ mới mời, bỏ người và xoá dự án.</div></div></div>
+    <div class="dau-trang"><div><h1>Team nghiên cứu</h1><div class="phu">Mời email → bấm <b>🔗 Link vào</b> → gửi link đó cho người ấy (Zalo, Messenger). Link dùng 1 lần, hạn 7 ngày, mở ra là vào (giữ 30 ngày). Ai cũng viết, sửa bài được; chủ mới mời, bỏ người và xoá dự án.</div></div></div>
     ${laChu() ? `<div class="hop" style="margin-bottom:20px"><h2>Mời người vào team</h2>
       <form id="fMoi" class="hang"><input type="email" id="mEmail" placeholder="email Gmail của người được mời" required style="flex:1">
       <select id="mVai" style="width:160px"><option value="thanh_vien">Thành viên</option><option value="chu">Chủ</option></select>
       <button class="nut chinh">Mời</button></form>
-      <div class="phu" style="font-size:12.5px;margin-top:8px">Mời xong gửi họ link <b>${e(location.origin + location.pathname)}</b> để đăng nhập.</div></div>` : ''}
+      <div class="phu" style="font-size:12.5px;margin-top:8px">Mời xong máy tự chép link vào riêng của người đó, anh chỉ việc dán gửi họ.</div></div>
+      <div id="oLink"></div>` : ''}
     <div class="hop"><table class="bang"><thead><tr><th>Người</th><th>Vai</th><th>Bài viết</th><th>Lần cuối vào</th><th></th></tr></thead><tbody>${hang}</tbody></table></div>`, 'team');
   const f = document.getElementById('fMoi');
   if (f) f.onsubmit = async (ev) => {
     ev.preventDefault();
     try {
-      await goi('moi', { email: document.getElementById('mEmail').value, vai: document.getElementById('mVai').value });
-      bao('Đã mời'); trangTeam();
-      try { await navigator.clipboard.writeText(location.origin + location.pathname); bao('Đã mời · đã chép link web để gửi họ'); } catch (_) { /* bỏ qua */ }
+      const em = document.getElementById('mEmail').value.trim().toLowerCase();
+      await goi('moi', { email: em, vai: document.getElementById('mVai').value });
+      await trangTeam(); await taoLink(em);
     } catch (err) { bao(err.message); }
   };
+  document.querySelectorAll('[data-link]').forEach((x) => (x.onclick = () => taoLink(x.dataset.link)));
   document.querySelectorAll('[data-bo]').forEach((x) => (x.onclick = async () => {
     if (!confirm('Bỏ ' + x.dataset.bo + ' khỏi team?')) return;
     try { await goi('bo_nguoi', { email: x.dataset.bo }); bao('Đã bỏ'); trangTeam(); } catch (err) { bao(err.message); }
@@ -398,5 +417,19 @@ async function diTheoDuong() {
   }
 }
 window.addEventListener('hashchange', diTheoDuong);
-diTheoDuong();
+(async () => {
+  if (maVao) {
+    try {
+      const j = await goi('vao_ma', { ma: maVao[1] });
+      phien = j.phien; localStorage.setItem('nc_phien', phien); toi = j.nguoi;
+      if (!toi.ten) {
+        const ten = (prompt('Chào mừng vào T-NGHIÊN CỨU! Tên của bạn là gì? (để team biết ai viết bài)') || '').trim();
+        if (ten) { try { await goi('doi_ten', { ten }); toi.ten = ten; } catch (_) { /* bỏ qua */ } }
+      }
+    } catch (err) {
+      if (!phien) return manDangNhap(`<span class="chip do">${e(err.message)}</span>`);
+    }
+  }
+  diTheoDuong();
+})();
 })();
