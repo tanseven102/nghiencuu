@@ -12,6 +12,7 @@ main{max-width:1500px;margin:0 auto;padding:24px 20px 60px}h1{font-size:24px;mar
 .bon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:10px}@media(max-width:900px){.bon{grid-template-columns:1fr}}.nhan{display:inline-block;background:#b90a07;color:#f5ea23;font-weight:900;font-style:italic;padding:2px 12px;border-radius:3px;font-size:18px;text-shadow:-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000,0 2px #000}.nhan i{color:#fff}.lenh{white-space:pre-wrap;background:#f4f4f7;border-radius:8px;padding:12px;margin:10px 0;font:inherit;font-size:14px}.lenh mark{background:#fff0b8;color:inherit}
 .tien{height:8px;border-radius:9px;background:#e4e4ea;margin-top:12px;overflow:hidden}.tien i{display:block;height:100%;width:0;background:var(--nhan);transition:width .4s}
 .kq{display:grid;grid-template-columns:200px 1fr 150px;gap:16px;background:var(--mat);border:1px solid var(--vien);border-radius:12px;padding:14px;margin-top:12px;align-items:start}.kq img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block}.kq h3{margin:0 0 4px;font-size:17px}.kq .so b{font-variant-numeric:tabular-nums}.kq .chon{height:42px;width:100%;border:1px solid var(--nhan);color:var(--nhan);background:#fff;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}.kq .chon[aria-pressed=true]{background:#176b46;border-color:#176b46;color:#fff}.kq.da{border-color:#176b46}
+.chi-bia .ba,.chi-bia>p.mo,.chi-bia [data-nb=chay]{display:none}
 @media(max-width:760px){.kq{grid-template-columns:1fr}}section[hidden]{display:none}
 .cuon{overflow-x:auto;border:1px solid var(--vien);border-radius:12px;background:var(--mat)}table{border-collapse:collapse;width:100%;min-width:760px}
 th,td{border-bottom:1px solid var(--vien);border-right:1px solid var(--vien);vertical-align:top;text-align:left;padding:12px}tr:last-child td{border-bottom:0}th:last-child,td:last-child{border-right:0}
@@ -22,7 +23,7 @@ dialog{border:0;border-radius:14px;padding:0;width:min(720px,94vw);max-height:88
 :focus-visible{outline:3px solid #8f98ee;outline-offset:2px}[data-g],[data-nb]:not([data-nb=chep]),#quet,.chon,.nuoc textarea,section>p.mo{display:none!important}</style></head><body><main>
 <span class="mau" id="capnhat"></span><h1>Bảng kiểm soát nội dung kênh du lịch</h1>
 <div class="mo">Mỗi dòng là một chủ đề nghiên cứu ở kênh Việt. Kênh nước khác làm lại chủ đề đó, kịch bản viết riêng. Bấm vào ô để xem nội dung bên trong.</div>
-<div class="the-tab"><button data-tab="bang" aria-pressed="true">BẢNG NỘI DUNG</button><button data-tab="tim" aria-pressed="false">🔎 TÌM TIÊU ĐỀ</button><button data-tab="nb" aria-pressed="false">🌏 NHÂN BẢN</button><button data-tab="giao" aria-pressed="false">🎬 ĐANG LÀM <span id="gsl"></span></button></div>
+<div class="the-tab"><button data-tab="bang" aria-pressed="true">BẢNG NỘI DUNG</button><button data-tab="tim" aria-pressed="false">🔎 TÌM TIÊU ĐỀ</button><button data-tab="nb" aria-pressed="false">🌏 NHÂN BẢN</button><button data-tab="bia" aria-pressed="false">🖼️ THUMBNAIL</button><button data-tab="giao" aria-pressed="false">🎬 ĐANG LÀM <span id="gsl"></span></button></div>
 <section id="tab-bang"><div class="loc" id="loc"></div><div class="cuon"><table><thead id="h"></thead><tbody id="b"></tbody></table></div></section>
 <section id="tab-tim" hidden><p class="mo">Máy quét vlog và phim thực địa nước ngoài (Hàn, tiếng Anh) trong 90 ngày gần đây, giữ lại đề hợp kênh, ghi ngách và gợi ý tiêu đề tiếng Việt. Mất khoảng 1–3 phút.<br><b>Đang trend</b> = đăng trong 30 ngày, từ 500 view mỗi giờ, và gấp ít nhất 1,5 lần mức thường của kênh đó.</p>
 <div class="hang"><button class="chinh" id="quet">QUÉT NƯỚC NGOÀI</button><span id="tt" role="status" class="mo"></span></div><div class="tien" id="tien" hidden><i></i></div>
@@ -57,7 +58,7 @@ await gTai();mo('giao')}catch(x){(k==='giao'?$('gloi'):$('gtt')).textContent=x.m
 setInterval(gTai,5000);gTai();
 let KQ=null,CH=[],loc2='trend',ng='';const so=n=>n>=1e6?(n/1e6).toFixed(2).replace('.',',')+' triệu':n>=1e3?Math.round(n/1e3)+' nghìn':String(n);
 const api=async(u,b)=>{if(b)throw new Error('Nút này bấm trên máy chính.');return D.api[u]};
-function mo(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('tab-bang').hidden=t!=='bang';$('tab-tim').hidden=t!=='tim';$('tab-nb').hidden=t!=='nb';$('tab-giao').hidden=t!=='giao';if(t==='nb')nbTai();location.hash=t}
+function mo(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('tab-bang').hidden=t!=='bang';$('tab-tim').hidden=t!=='tim';$('tab-nb').hidden=t!=='nb'&&t!=='bia';$('tab-nb').classList.toggle('chi-bia',t==='bia');$('tab-giao').hidden=t!=='giao';if(t==='nb'||t==='bia')nbTai();scrollTo(0,0);location.hash=t}
 const L2={trend:['ĐANG TREND',x=>x.trend],moi:['ĐANG TREND, MÌNH CHƯA LÀM',x=>x.trend&&!x.trung],tat:['TẤT CẢ',x=>1],han:['TỪ HÀN',x=>x.tieng==='Hàn'],anh:['TỪ TIẾNG ANH',x=>x.tieng==='Anh'],chon:['ANH ĐÃ LƯU',x=>CH.includes(x.id)]};
 function veKQ(){if(!KQ||!KQ.video){$('luc').textContent='Chưa quét lần nào. Bấm nút để quét.';return}
 $('loc2').innerHTML=Object.entries(L2).map(([k,v])=>`<button data-l2="${k}" aria-pressed="${loc2===k}">${v[0]} ${KQ.video.filter(v[1]).length}</button>`).join('');
@@ -93,4 +94,4 @@ function hien(t){const d=t&&t.dang;$('quet').disabled=!!d;$('quet').textContent=
 async function canh(){try{const t=await tai();hien(t);if(t&&t.dang)setTimeout(canh,2000)}catch(x){$('tt').textContent='Mất kết nối với máy quét: '+x.message;setTimeout(canh,5000)}}
 async function quet(){try{await api('/quet',{});setTimeout(canh,600);hien({dang:true,pt:1,buoc:'Bắt đầu quét'})}catch(x){$('tt').textContent=x.message}}
 async function chon(id){try{CH=(await api('/chon',{id})).chon;veKQ()}catch(x){$('tt').textContent=x.message}}
-mo(['#tim','#nb','#giao'].includes(location.hash)?location.hash.slice(1):'bang');canh()</script></body></html>
+mo(['#tim','#nb','#bia','#giao'].includes(location.hash)?location.hash.slice(1):'bang');canh()</script></body></html>

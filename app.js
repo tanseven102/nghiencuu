@@ -456,7 +456,7 @@ async function trangTeam() {
 // Nội dung là một bài đặc biệt do máy chính đẩy lên (dòng đầu <!--bang-->); bang.html chỉ là khung hiển thị.
 const BANG_DU_AN = 'du-lich-bui', BANG_DAU = '<!--bang-->';
 const laBang = (b) => String(b.noi_dung || '').startsWith(BANG_DAU);
-async function trangBang() {
+async function trangBang(tab) {
   khung('<div class="dang-tai">Đang tải bảng…</div>', 'bang');
   const j = await goi('du_an', { ma: BANG_DU_AN });
   if (!toi) { toi = (await goi('toi')).nguoi; khung('', 'bang'); }
@@ -465,7 +465,7 @@ async function trangBang() {
   if (!b) { $t.innerHTML = '<div class="rong">Chưa có bảng nào được đưa lên.</div>'; return; }
   window.__bang = JSON.parse(b.noi_dung.slice(BANG_DAU.length));
   $t.classList.add('rong-het');
-  $t.innerHTML = '<iframe class="khung-bang" src="bang.html?v=1" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>';
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=2${['tim', 'nb', 'bia', 'giao'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
@@ -475,7 +475,7 @@ async function diTheoDuong() {
   try {
     if (p[0] === 'du-an' && p[1]) await trangDuAn(decodeURIComponent(p[1]), p[2]);
     else if (p[0] === 'team') await trangTeam();
-    else if (p[0] === 'bang') await trangBang();
+    else if (p[0] === 'bang') await trangBang(p[1]);
     else await trangChu();
   } catch (err) {
     if (phien) khung(`<div class="rong">${e(err.message)}<br><br><a class="nut" href="#/">Về trang dự án</a></div>`, '');
