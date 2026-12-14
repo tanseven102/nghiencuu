@@ -465,7 +465,7 @@ async function trangBang(tab) {
   if (!b) { $t.innerHTML = '<div class="rong">Chưa có bảng nào được đưa lên.</div>'; return; }
   window.__bang = JSON.parse(b.noi_dung.slice(BANG_DAU.length));
   $t.classList.add('rong-het');
-  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=2${['tim', 'nb', 'bia', 'giao'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=3${['tim', 'nb', 'bia', 'giao'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
