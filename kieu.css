@@ -221,3 +221,10 @@ table.bang th { color: var(--mo); font-weight: 500; font-size: 12px; text-transf
   .da { display: block; }
   .bai { box-shadow: none; break-inside: avoid-page; }
 }
+
+/* Nút lọc theo kênh ở trang chủ */
+.loc-kenh { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.loc-kenh .nut { height: 40px; padding: 0 16px; font-weight: 700; }
+.loc-kenh .so { font-size: 12px; opacity: .7; }
+.the[hidden] { display: none; }
+.the.trong-kenh:not([hidden]) { display: grid; place-items: center; min-height: 260px; color: var(--mo); padding: 20px; text-align: center; }

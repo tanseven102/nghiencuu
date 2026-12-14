@@ -22,6 +22,16 @@ const TRANG_THAI = {
   dang_nghien_cuu: ['Đang nghiên cứu', 'tim'], dang_thu: ['Đang thử', 'vang'], dang_lam: ['Đang làm', 'xanh'],
   tam_dung: ['Tạm dừng', ''], bo: ['Bỏ', 'do'],
 };
+// Nút lọc theo thị trường ở trang chủ (anh Tân 14/12/2026). Khớp theo ô «Thị trường» của dự án.
+const KENH = [
+  { ma: 'viet', ten: 'KÊNH VIỆT', thi: 'Việt Nam', khop: /vi[eệ]t/i },
+  { ma: 'my', ten: 'KÊNH MỸ', thi: 'Mỹ', khop: /(^|[^\p{L}])(mỹ|hoa kỳ|usa?|english|tiếng anh)(?!\p{L})/iu },
+  { ma: 'tbn', ten: 'KÊNH TÂY BAN NHA', thi: 'Tây Ban Nha', khop: /tây ban nha|tbn|spanish|español|mỹ latin/iu },
+  { ma: 'nhat', ten: 'KÊNH NHẬT', thi: 'Nhật Bản', khop: /nhật|japan/iu },
+];
+const kenhCua = (d) => ([KENH[2], KENH[0], KENH[3], KENH[1]].find((k) => k.khop.test(String(d.thi_truong || '').normalize('NFC'))) || { ma: 'khac' }).ma;
+let locKenh = localStorage.getItem('nc_kenh') || '';
+
 const VIEC = {
   tao_du_an: 'tạo dự án', sua_du_an: 'sửa dự án', them_bai: 'viết bài', sua_bai: 'sửa bài', xoa_bai: 'xoá bài',
   binh_luan: 'bình luận', tai_tep: 'tải tệp', moi: 'mời', bo_nguoi: 'bỏ khỏi team', xoa_du_an: 'xoá dự án', tao_link: 'tạo link vào cho', dang_nhap: 'vào web',
@@ -148,7 +158,7 @@ async function trangChu() {
     const dem = d.dem || {}, xong = MUC.filter((m) => dem[m.ma] || (m.ma === 'tai_lieu' && Number(d.so_tep))).length;
     const tt = TRANG_THAI[d.trang_thai] || TRANG_THAI.dang_nghien_cuu;
     const bia = d.anh_bia && j.anh[d.anh_bia] ? `style="background-image:url('${e(j.anh[d.anh_bia])}')"` : '';
-    return `<a class="the" href="#/du-an/${e(d.ma)}">
+    return `<a class="the" data-kenh="${kenhCua(d)}" href="#/du-an/${e(d.ma)}">
       <div class="bia" ${bia}><span class="tt chip ${tt[1]}">${tt[0]}</span></div>
       <div class="than">
         <div class="hang-chip">${d.thi_truong ? `<span class="chip">🌏 ${e(d.thi_truong)}</span>` : ''}${(d.nhan || []).slice(0, 3).map((n) => `<span class="chip">${e(n)}</span>`).join('')}</div>
@@ -164,25 +174,41 @@ async function trangChu() {
     const noi = c.du_an && c.ten_du_an ? ` trong <a href="#/du-an/${e(c.du_an)}">${e(c.ten_du_an)}</a>` : '';
     return `<div class="hd">${av(tenNguoi(h.ten, h.email), h.anh, true)}<div><b>${e(tenNguoi(h.ten, h.email))}</b> ${VIEC[h.viec] || e(h.viec)} ${vat}${noi}<div class="luc">${luc(h.luc)}</div></div></div>`;
   }).join('') || '<div class="phu">Chưa có hoạt động.</div>';
+  const demKenh = {};
+  j.du_an.forEach((d) => { const k = kenhCua(d); demKenh[k] = (demKenh[k] || 0) + 1; });
+  const cacNut = [{ ma: '', ten: 'TẤT CẢ' }, ...KENH, ...(demKenh.khac ? [{ ma: 'khac', ten: 'KÊNH KHÁC' }] : [])];
+  if (!cacNut.some((k) => k.ma === locKenh)) locKenh = '';
+  const nutLoc = cacNut.map((k) => `<button type="button" class="nut" data-loc="${k.ma}">${k.ten} <span class="so">${k.ma ? demKenh[k.ma] || 0 : j.du_an.length}</span></button>`).join('');
   khung(`
     <div class="dau-trang">
       <div><h1>Dự án nghiên cứu</h1><div class="phu">Mỗi dự án là một NGÁCH. Bên trong có đủ các mục từ ngách, đối thủ, khán giả đến tiêu đề và thumbnail.</div></div>
       <button class="nut chinh" id="moi">＋ Dự án mới</button>
     </div>
-    <div class="hai-cot"><div class="luoi">${the}<div class="the the-moi" id="moi2">＋ Tạo dự án nghiên cứu mới</div></div>
+    <div class="loc-kenh" role="group" aria-label="Lọc theo kênh">${nutLoc}</div>
+    <div class="hai-cot"><div class="luoi">${the}<div class="the trong-kenh" id="trongKenh" hidden></div><div class="the the-moi" id="moi2">＋ Tạo dự án nghiên cứu mới</div></div>
     <aside class="hop hoat-dong"><h2>Hoạt động gần đây</h2>${hd}</aside></div>`, 'du_an');
-  document.getElementById('moi').onclick = document.getElementById('moi2').onclick = () => hopDuAn();
+  document.getElementById('moi').onclick = document.getElementById('moi2').onclick = () => hopDuAn(null, (KENH.find((k) => k.ma === locKenh) || {}).thi);
+  const loc = () => {
+    let con = 0;
+    document.querySelectorAll('.the[data-kenh]').forEach((t) => { t.hidden = !!locKenh && t.dataset.kenh !== locKenh; if (!t.hidden) con++; });
+    document.querySelectorAll('[data-loc]').forEach((b) => { const dang = b.dataset.loc === locKenh; b.classList.toggle('chinh', dang); b.setAttribute('aria-pressed', dang); });
+    const tr = document.getElementById('trongKenh');
+    tr.hidden = con > 0;
+    tr.textContent = 'Chưa có dự án nào cho ' + ((cacNut.find((k) => k.ma === locKenh) || {}).ten || 'mục này') + '.';
+  };
+  document.querySelectorAll('[data-loc]').forEach((b) => (b.onclick = () => { locKenh = b.dataset.loc; localStorage.setItem('nc_kenh', locKenh); loc(); }));
+  loc();
 }
 
 // ───────── hộp tạo / sửa dự án ─────────
-function hopDuAn(d) {
+function hopDuAn(d, thiSan) {
   const m = document.createElement('div'); m.className = 'man';
   const opt = Object.entries(TRANG_THAI).map(([k, v]) => `<option value="${k}" ${d && d.trang_thai === k ? 'selected' : ''}>${v[0]}</option>`).join('');
   m.innerHTML = `<div class="hoi hep"><header><h2>${d ? 'Sửa dự án' : 'Dự án nghiên cứu mới'}</h2><button class="nut nhe nho" data-dong>✕</button></header>
     <div class="ruot">
       <label>Tên dự án (tên ngách)</label><input type="text" id="fTen" value="${e(d?.ten || '')}" placeholder="vd: KEY Hàn Quốc – phim tài liệu du lịch">
       <label>Mô tả ngắn</label><textarea id="fMoTa" style="min-height:90px;font-family:var(--font)">${e(d?.mo_ta || '')}</textarea>
-      <div class="hang"><div style="flex:1"><label>Thị trường</label><input type="text" id="fThi" value="${e(d?.thi_truong || '')}" placeholder="Hàn Quốc"></div>
+      <div class="hang"><div style="flex:1"><label>Thị trường</label><input type="text" id="fThi" value="${e(d?.thi_truong || thiSan || '')}" placeholder="Việt Nam / Mỹ / Tây Ban Nha / Nhật Bản"></div>
       <div style="flex:1"><label>Trạng thái</label><select id="fTT">${opt}</select></div></div>
       <label>Nhãn (cách nhau bằng dấu phẩy)</label><input type="text" id="fNhan" value="${e((d?.nhan || []).join(', '))}" placeholder="tài liệu, du lịch, clip ghép">
       <label>Ảnh bìa dự án</label><input type="file" id="fBia" accept="image/*">
