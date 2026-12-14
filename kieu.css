@@ -230,3 +230,7 @@ table.bang th { color: var(--mo); font-weight: 500; font-size: 12px; text-transf
 .the.trong-kenh:not([hidden]) { display: grid; place-items: center; min-height: 260px; color: var(--mo); padding: 20px; text-align: center; }
 .loc-kenh.quoc-gia { align-items: center; margin: 16px 0 0; }
 #oQG[hidden] { display: none; }
+
+/* Bảng kiểm soát */
+.trang.rong-het { max-width: none; padding: 0; }
+.khung-bang { display: block; width: 100%; height: calc(100dvh - 64px); border: 0; background: #f7f7f8; }

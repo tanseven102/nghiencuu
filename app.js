@@ -106,6 +106,7 @@ function khung(noi, dang) {
       <a class="logo" href="#/"><span class="dau">NC</span><span>T-NGHIÊN CỨU <small>· Tân Seven</small></span></a>
       <nav class="giua">
         <a href="#/" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
+        <a href="#/bang" class="${dang === 'bang' ? 'dang' : ''}">Bảng kiểm soát</a>
         <a href="#/team" class="${dang === 'team' ? 'dang' : ''}">Team</a>
       </nav>
       <button class="nut nhe nho" id="doiNen" title="Đổi nền sáng / tối">${document.documentElement.dataset.nen === 'toi' ? '☀️' : '🌙'}</button>
@@ -258,6 +259,7 @@ async function taiLen(file, du_an_id, dinh_kem = true) {
 async function trangDuAn(ma, muc) {
   if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', 'du_an');
   dl = await goi('du_an', { ma });
+  dl.bai = dl.bai.filter((b) => !laBang(b));
   linkTep = { ...linkTep, ...dl.link };
   if (!toi) toi = (await goi('toi')).nguoi;
   muc = MUC_TEN[muc] ? muc : 'tong_quan';
@@ -450,6 +452,22 @@ async function trangTeam() {
   }));
 }
 
+// ───────── bảng kiểm soát nội dung (anh Tân 14/12/2026) ─────────
+// Nội dung là một bài đặc biệt do máy chính đẩy lên (dòng đầu <!--bang-->); bang.html chỉ là khung hiển thị.
+const BANG_DU_AN = 'du-lich-bui', BANG_DAU = '<!--bang-->';
+const laBang = (b) => String(b.noi_dung || '').startsWith(BANG_DAU);
+async function trangBang() {
+  khung('<div class="dang-tai">Đang tải bảng…</div>', 'bang');
+  const j = await goi('du_an', { ma: BANG_DU_AN });
+  if (!toi) { toi = (await goi('toi')).nguoi; khung('', 'bang'); }
+  const b = j.bai.find((x) => laBang(x) && x.tac_gia === 'may@tanseven' && x.sua_boi === 'may@tanseven');
+  const $t = document.querySelector('.trang');
+  if (!b) { $t.innerHTML = '<div class="rong">Chưa có bảng nào được đưa lên.</div>'; return; }
+  window.__bang = JSON.parse(b.noi_dung.slice(BANG_DAU.length));
+  $t.classList.add('rong-het');
+  $t.innerHTML = '<iframe class="khung-bang" src="bang.html?v=1" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>';
+}
+
 // ───────── điều hướng ─────────
 async function diTheoDuong() {
   if (!phien) return manDangNhap();
@@ -457,6 +475,7 @@ async function diTheoDuong() {
   try {
     if (p[0] === 'du-an' && p[1]) await trangDuAn(decodeURIComponent(p[1]), p[2]);
     else if (p[0] === 'team') await trangTeam();
+    else if (p[0] === 'bang') await trangBang();
     else await trangChu();
   } catch (err) {
     if (phien) khung(`<div class="rong">${e(err.message)}<br><br><a class="nut" href="#/">Về trang dự án</a></div>`, '');
