@@ -30,6 +30,13 @@ const KENH = [
   { ma: 'nhat', ten: 'KÊNH NHẬT', thi: 'Nhật Bản', khop: /nhật|japan/iu },
 ];
 const kenhCua = (d) => ([KENH[2], KENH[0], KENH[3], KENH[1]].find((k) => k.khop.test(String(d.thi_truong || '').normalize('NFC'))) || { ma: 'khac' }).ma;
+// Quốc gia của từng bài trong mục Tiêu đề (anh Tân 14/12/2026): cất ở dòng đầu bài <!--qg:my-->, không có dòng đó thì theo thị trường của dự án.
+const QG = [['viet', 'VIỆT NAM'], ['my', 'MỸ'], ['tbn', 'TÂY BAN NHA'], ['nhat', 'NHẬT BẢN']];
+const QG_DAU = /^\s*<!--qg:(\w+)-->\s*/;
+const qgCua = (b, d) => { const x = QG_DAU.exec(b.noi_dung || ''); return x && (x[1] === 'khac' || QG.some((q) => q[0] === x[1])) ? x[1] : kenhCua(d); };
+const boQG = (t) => String(t || '').replace(QG_DAU, '');
+const qgDs = (d) => [...QG, ...(kenhCua(d) === 'khac' ? [['khac', String(d.thi_truong || 'Khác').toUpperCase()]] : [])];
+const qgChon = {};   // mã dự án → quốc gia đang xem
 let locKenh = localStorage.getItem('nc_kenh') || '';
 
 const VIEC = {
@@ -264,12 +271,18 @@ async function trangDuAn(ma, muc) {
     <div style="margin-top:14px;display:flex;gap:6px"><button class="nut nho" id="suaDA">Sửa dự án</button><button class="nut nho nhe" onclick="window.print()">In / PDF</button></div>
   </aside>`;
   const m = MUC_TEN[muc];
-  const baiMuc = dl.bai.filter((b) => b.muc === muc);
+  let baiMuc = dl.bai.filter((b) => b.muc === muc), nutQG = '';
+  const coQG = muc === 'tieu_de', qg = coQG ? (qgChon[ma] ||= kenhCua(d)) : '';
+  if (coQG) {
+    nutQG = `<div class="loc-kenh quoc-gia" role="group" aria-label="Quốc gia"><b>🌏 Quốc gia</b>${qgDs(d).map(([k, ten]) => `<button type="button" class="nut ${k === qg ? 'chinh' : ''}" data-qg="${k}" aria-pressed="${k === qg}">${e(ten)} <span class="so">${baiMuc.filter((b) => qgCua(b, d) === k).length}</span></button>`).join('')}</div>`;
+    baiMuc = baiMuc.filter((b) => qgCua(b, d) === qg);
+  }
   let than = `<div class="dau-muc">
       <div class="duong"><a href="#/">Dự án</a> / ${e(d.ten)} / ${m.ten}</div>
       <div class="hang" style="justify-content:space-between;align-items:flex-start"><h1>${m.bt} ${m.ten}</h1><button class="nut chinh" id="vietBai">＋ Viết bài</button></div>
       ${muc === 'tong_quan' && d.mo_ta ? `<div class="phu" style="font-size:15px;margin-top:6px">${e(d.mo_ta)}</div>` : ''}
       <div class="goi-y"><b>Mục này cần trả lời:</b><ul>${m.goi.map((g) => `<li>${e(g)}</li>`).join('')}</ul></div>
+      ${nutQG}
     </div>`;
   if (muc === 'tong_quan') {
     than += `<div class="tong-muc">${MUC.slice(1).map((x) => `<a href="#/du-an/${e(ma)}/${x.ma}"><span class="bt">${x.bt}</span><div><div class="t">${x.ten}</div><div class="s">${dem[x.ma] ? dem[x.ma] + ' bài' : x.ma === 'tai_lieu' && dl.tep.length ? dl.tep.length + ' tệp' : 'Chưa có'}</div></div></a>`).join('')}</div>`;
@@ -287,12 +300,13 @@ async function trangDuAn(ma, muc) {
         <span class="meta">${e(tenNguoi(b.ten_tac_gia, b.tac_gia))} · ${luc(b.sua_luc)}</span>
         <button class="nut nho nhe" data-sua="${e(b.id)}">Sửa</button>
         ${laChu() || b.tac_gia === toi.email ? `<button class="nut nho nhe do" data-xoa="${e(b.id)}">Xoá</button>` : ''}</header>
-      <div class="noi md">${mdRa(b.noi_dung)}</div>
+      <div class="noi md">${mdRa(boQG(b.noi_dung))}</div>
       <footer>${(b.binh_luan || []).map((c) => `<div class="bl">${av(tenNguoi(c.ten, c.email), c.anh, true)}<div><span class="ten">${e(tenNguoi(c.ten, c.email))}</span><span class="luc">${luc(c.luc)}</span><div>${e(c.noi_dung)}</div></div></div>`).join('')}
         <form class="o-bl" data-bl="${e(b.id)}"><input type="text" placeholder="Góp ý cho bài này…"><button class="nut nho">Gửi</button></form></footer>
-    </article>`).join('') || (muc !== 'tong_quan' && muc !== 'tai_lieu' ? `<div class="rong">Mục «${m.ten}» chưa có bài nào.<br><br><button class="nut chinh" id="vietBai2">＋ Viết bài đầu tiên</button></div>` : '');
+    </article>`).join('') || (muc !== 'tong_quan' && muc !== 'tai_lieu' ? `<div class="rong">${coQG ? `Chưa có tiêu đề nào cho ${e((qgDs(d).find((q) => q[0] === qg) || [])[1])}.` : `Mục «${m.ten}» chưa có bài nào.`}<br><br><button class="nut chinh" id="vietBai2">＋ Viết bài đầu tiên</button></div>` : '');
   khung(`<div class="da">${ben}<section>${than}</section></div>`, 'du_an');
 
+  document.querySelectorAll('[data-qg]').forEach((x) => (x.onclick = () => { qgChon[ma] = x.dataset.qg; trangDuAn(ma, muc); }));
   document.getElementById('suaDA').onclick = () => hopDuAn(d);
   document.getElementById('vietBai').onclick = () => hopBai(null, muc);
   const v2 = document.getElementById('vietBai2'); if (v2) v2.onclick = () => hopBai(null, muc);
@@ -322,10 +336,12 @@ async function trangDuAn(ma, muc) {
 function hopBai(b, muc) {
   const m = document.createElement('div'); m.className = 'man';
   const opt = MUC.map((x) => `<option value="${x.ma}" ${(b?.muc || muc) === x.ma ? 'selected' : ''}>${x.ten}</option>`).join('');
+  const ndCu = boQG(b?.noi_dung), qgCu = b ? qgCua(b, dl.du_an) : qgChon[dl.du_an.ma] || kenhCua(dl.du_an);
   m.innerHTML = `<div class="hoi"><header><h2>${b ? 'Sửa bài' : 'Viết bài mới'}</h2><button class="nut nhe nho" data-dong>✕</button></header>
     <div class="ruot">
       <div class="hang"><div style="flex:2"><label>Tiêu đề bài</label><input type="text" id="bTD" value="${e(b?.tieu_de || '')}" placeholder="vd: Công thức tiêu đề của 세계 곳곳 진짜 삶"></div>
-      <div style="flex:1"><label>Mục</label><select id="bMuc">${opt}</select></div></div>
+      <div style="flex:1"><label>Mục</label><select id="bMuc">${opt}</select></div>
+      <div style="flex:1" id="oQG"><label>Quốc gia</label><select id="bQG">${qgDs(dl.du_an).map(([k, ten]) => `<option value="${k}" ${k === qgCu ? 'selected' : ''}>${e(ten)}</option>`).join('')}</select></div></div>
       <div class="tab"><button class="dang" data-tab="viet">Viết</button><button data-tab="xem">Xem trước</button></div>
       <div id="khungViet">
         <div class="cong-cu">
@@ -336,7 +352,7 @@ function hopBai(b, muc) {
           <button class="nut nho nhe" data-chen="## ">H2</button>
           <span class="phu" style="font-size:12px;align-self:center">Viết bằng Markdown · dán link YouTube để dẫn nguồn</span>
         </div>
-        <textarea id="bND" placeholder="Viết nội dung nghiên cứu…">${e(b?.noi_dung || '')}</textarea>
+        <textarea id="bND" placeholder="Viết nội dung nghiên cứu…">${e(ndCu)}</textarea>
       </div>
       <div id="khungXem" class="xem-thu md" hidden></div>
       <label class="hang" style="font-weight:500"><input type="checkbox" id="bGhim" ${b?.ghim ? 'checked' : ''}> Ghim lên đầu mục</label>
@@ -344,8 +360,10 @@ function hopBai(b, muc) {
     <footer><button class="nut" data-dong>Huỷ</button><button class="nut chinh" id="luuBai">${b ? 'Lưu' : 'Đăng bài'}</button></footer></div>`;
   document.body.appendChild(m);
   const ta = m.querySelector('#bND');
+  const hienQG = () => { m.querySelector('#oQG').hidden = m.querySelector('#bMuc').value !== 'tieu_de'; };
+  m.querySelector('#bMuc').onchange = hienQG; hienQG();
   const chen = (s) => { const a = ta.selectionStart; ta.value = ta.value.slice(0, a) + s + ta.value.slice(ta.selectionEnd); ta.focus(); ta.selectionStart = ta.selectionEnd = a + s.length; };
-  m.querySelectorAll('[data-dong]').forEach((x) => (x.onclick = () => { if (ta.value === (b?.noi_dung || '') || confirm('Bỏ bài đang viết?')) m.remove(); }));
+  m.querySelectorAll('[data-dong]').forEach((x) => (x.onclick = () => { if (ta.value === ndCu || confirm('Bỏ bài đang viết?')) m.remove(); }));
   m.querySelectorAll('[data-chen]').forEach((x) => (x.onclick = () => chen(x.dataset.chen.replace(/\\n/g, '\n'))));
   m.querySelectorAll('[data-tab]').forEach((x) => (x.onclick = () => {
     m.querySelectorAll('[data-tab]').forEach((y) => y.classList.toggle('dang', y === x));
@@ -373,8 +391,10 @@ function hopBai(b, muc) {
   m.querySelector('#luuBai').onclick = async (ev) => {
     ev.target.disabled = true;
     try {
-      const muc2 = m.querySelector('#bMuc').value;
-      await goi('luu_bai', { id: b?.id, du_an_id: dl.du_an.id, muc: muc2, tieu_de: m.querySelector('#bTD').value, noi_dung: ta.value, ghim: m.querySelector('#bGhim').checked });
+      const muc2 = m.querySelector('#bMuc').value, qg2 = m.querySelector('#bQG').value;
+      const nd = muc2 === 'tieu_de' ? (ta.value.trim() ? `<!--qg:${qg2}-->\n${ta.value}` : '') : ta.value;
+      await goi('luu_bai', { id: b?.id, du_an_id: dl.du_an.id, muc: muc2, tieu_de: m.querySelector('#bTD').value, noi_dung: nd, ghim: m.querySelector('#bGhim').checked });
+      if (muc2 === 'tieu_de') qgChon[dl.du_an.ma] = qg2;
       m.remove(); bao(b ? 'Đã lưu bài' : 'Đã đăng bài');
       if (location.hash === `#/du-an/${dl.du_an.ma}/${muc2}`) trangDuAn(dl.du_an.ma, muc2); else location.hash = `#/du-an/${dl.du_an.ma}/${muc2}`;
     } catch (err) { bao(err.message); ev.target.disabled = false; }
