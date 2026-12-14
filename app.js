@@ -131,7 +131,7 @@ function manDangNhap(thongBao) {
       <h1>T-NGHIÊN CỨU</h1>
       <p class="phu">Nơi team Tân Seven nghiên cứu ngách, đối thủ và khán giả trước khi làm kênh.</p>
       <div id="nutGoogle"></div>
-      <p class="phu" style="font-size:12.5px">${thongBao || 'Chỉ email được mời mới vào được. Chưa có lời mời thì nhắn anh Tân.'}</p>
+      <p class="phu" style="font-size:12.5px">${thongBao || 'Bấm nút Google rồi chọn đúng email đã được mời. Chưa có lời mời thì nhắn anh Tân.'}</p>
     </div></div>`;
   if (!NC.google) { document.getElementById('nutGoogle').innerHTML = '<span class="chip vang">Vào bằng link riêng anh Tân gửi</span>'; return; }
   const ve = () => {
