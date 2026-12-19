@@ -464,8 +464,18 @@ async function trangBang(tab) {
   const $t = document.querySelector('.trang');
   if (!b) { $t.innerHTML = '<div class="rong">Chưa có bảng nào được đưa lên.</div>'; return; }
   window.__bang = JSON.parse(b.noi_dung.slice(BANG_DAU.length));
+  // Nút «Đã làm» ô thumbnail (anh Tân 19/12/2026): lưu thành 1 bài <!--bia-xong--> trong dự án; máy chính đọc lại khi đẩy bảng.
+  const BX_DAU = '<!--bia-xong-->', bx = j.bai.find((x) => String(x.noi_dung || '').startsWith(BX_DAU));
+  try { window.__biaXong = bx ? JSON.parse(bx.noi_dung.slice(BX_DAU.length)) : []; } catch (e) { window.__biaXong = []; }
+  window.__luuBiaXong = async (t2) => {
+    const moi = await goi('du_an', { ma: BANG_DU_AN }), cu = moi.bai.find((x) => String(x.noi_dung || '').startsWith(BX_DAU));
+    let ds = []; try { ds = cu ? JSON.parse(cu.noi_dung.slice(BX_DAU.length)) : []; } catch (e) {}
+    if (!ds.includes(t2)) ds.push(t2);
+    await goi('luu_bai', { id: cu?.id, du_an_id: moi.du_an.id, muc: 'ke_hoach', tieu_de: 'Thumbnail đã làm (nút Đã làm)', noi_dung: BX_DAU + JSON.stringify(ds), ghim: false });
+    window.__biaXong = ds;
+  };
   $t.classList.add('rong-het');
-  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=5${['tim', 'nb', 'bia', 'giao'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=6${['tim', 'nb', 'bia', 'giao'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
