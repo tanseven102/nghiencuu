@@ -259,7 +259,7 @@ async function taiLen(file, du_an_id, dinh_kem = true) {
 async function trangDuAn(ma, muc) {
   if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', 'du_an');
   dl = await goi('du_an', { ma });
-  dl.bai = dl.bai.filter((b) => !laBang(b));
+  dl.bai = dl.bai.filter((b) => !laBang(b) && !/^<!--(dt-|bia-xong)/.test(String(b.noi_dung || '')));
   linkTep = { ...linkTep, ...dl.link };
   if (!toi) toi = (await goi('toi')).nguoi;
   muc = MUC_TEN[muc] ? muc : 'tong_quan';
@@ -474,8 +474,28 @@ async function trangBang(tab) {
     await goi('luu_bai', { id: cu?.id, du_an_id: moi.du_an.id, muc: 'ke_hoach', tieu_de: 'Thumbnail đã làm (nút Đã làm)', noi_dung: BX_DAU + JSON.stringify(ds), ghim: false });
     window.__biaXong = ds;
   };
+  // Tab «Video anh gửi» (anh Tân 20/12/2026): anh dán video đối thủ → máy chính (bang/doi_thu_gui.py) phân tích DẠNG + đề xuất 4 kênh.
+  const dtTu = (k) => {
+    const gui = [], dang = {}; let pt = { video: {}, dang: [] };
+    for (const x of k.bai) {
+      const s = String(x.noi_dung || '');
+      if (s.startsWith('<!--dt-gui-->')) { try { gui.push({ ...JSON.parse(s.slice(13)), bai_id: x.id, ai: x.ten_tac_gia || '' }); } catch (_) { /* bỏ */ } }
+      else if (s.startsWith('<!--dt-pt-->') && x.tac_gia === 'may@tanseven') { try { pt = JSON.parse(s.slice(12)); } catch (_) { /* bỏ */ } }
+      else { const m = /^<!--dt-dang:(\w+)-->/.exec(s); if (m && x.tac_gia === 'may@tanseven') dang[m[1]] = { bai_id: x.id, chat: x.binh_luan || [] }; }
+    }
+    gui.sort((a, b) => (b.luc || 0) - (a.luc || 0));
+    return { gui, pt, dang, may: 'may@tanseven' };
+  };
+  window.__dt = {
+    du: dtTu(j),
+    tai: async () => (window.__dt.du = dtTu(await goi('du_an', { ma: BANG_DU_AN }))),
+    gui: (o) => goi('luu_bai', { du_an_id: j.du_an.id, muc: 'dang_len', tieu_de: 'Video anh gửi · ' + o.id, noi_dung: '<!--dt-gui-->' + JSON.stringify(o), ghim: false }),
+    xoa: (id) => goi('xoa_bai', { id }),
+    chat: (bai_id, noi_dung) => goi('binh_luan', { bai_id, noi_dung }),
+    tab: (t) => { try { history.replaceState(null, '', '#/bang/' + t); } catch (_) { /* bỏ */ } },
+  };
   $t.classList.add('rong-het');
-  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=6${['tim', 'nb', 'bia', 'giao'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=7${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
