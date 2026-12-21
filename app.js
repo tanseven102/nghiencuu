@@ -259,7 +259,7 @@ async function taiLen(file, du_an_id, dinh_kem = true) {
 async function trangDuAn(ma, muc) {
   if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', 'du_an');
   dl = await goi('du_an', { ma });
-  dl.bai = dl.bai.filter((b) => !laBang(b) && !/^<!--(dt-|bia-xong)/.test(String(b.noi_dung || '')));
+  dl.bai = dl.bai.filter((b) => !laBang(b) && !/^<!--(dt-|bia-xong|bia-an)/.test(String(b.noi_dung || '')));
   linkTep = { ...linkTep, ...dl.link };
   if (!toi) toi = (await goi('toi')).nguoi;
   muc = MUC_TEN[muc] ? muc : 'tong_quan';
@@ -474,6 +474,14 @@ async function trangBang(tab) {
     await goi('luu_bai', { id: cu?.id, du_an_id: moi.du_an.id, muc: 'ke_hoach', tieu_de: 'Thumbnail đã làm (nút Đã làm)', noi_dung: BX_DAU + JSON.stringify(ds), ghim: false });
     window.__biaXong = ds;
   };
+  // Nút «Xoá» ô thumbnail (anh Tân 21/12/2026): chỉ ẨN ô/video khỏi tab Thumbnail, lưu thành 1 bài <!--bia-an--> (["V008-MY-BIA-ANH", "ma:V007", …]).
+  const BA_DAU = '<!--bia-an-->', ba = j.bai.find((x) => String(x.noi_dung || '').startsWith(BA_DAU));
+  try { window.__biaAn = ba ? JSON.parse(ba.noi_dung.slice(BA_DAU.length)) : []; } catch (e) { window.__biaAn = []; }
+  window.__luuBiaAn = async (ds) => {
+    const moi = await goi('du_an', { ma: BANG_DU_AN }), cu = moi.bai.find((x) => String(x.noi_dung || '').startsWith(BA_DAU));
+    await goi('luu_bai', { id: cu?.id, du_an_id: moi.du_an.id, muc: 'ke_hoach', tieu_de: 'Thumbnail đã xoá khỏi tab (nút Xoá)', noi_dung: BA_DAU + JSON.stringify(ds), ghim: false });
+    window.__biaAn = ds;
+  };
   // Tab «Video anh gửi» (anh Tân 20/12/2026): anh dán video đối thủ → máy chính (bang/doi_thu_gui.py) phân tích DẠNG + đề xuất 4 kênh.
   const dtTu = (k) => {
     const gui = [], dang = {}; let pt = { video: {}, dang: [] };
@@ -495,7 +503,7 @@ async function trangBang(tab) {
     tab: (t) => { try { history.replaceState(null, '', '#/bang/' + t); } catch (_) { /* bỏ */ } },
   };
   $t.classList.add('rong-het');
-  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=7${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=8${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
