@@ -503,7 +503,7 @@ async function trangBang(tab) {
     tab: (t) => { try { history.replaceState(null, '', '#/bang/' + t); } catch (_) { /* bỏ */ } },
   };
   $t.classList.add('rong-het');
-  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=8${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=9${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
