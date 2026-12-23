@@ -243,3 +243,4 @@ tr.da-chon td { background: var(--mat2); font-weight: 600; }
 .noi table:has(.chon-de) td, .noi table:has(.chon-de) th { word-break: normal; overflow-wrap: normal; min-width: 130px; }
 .noi table:has(.chon-de) td:first-child, .noi table:has(.chon-de) th:first-child { min-width: 0; }
 .noi:has(.chon-de) { overflow-x: auto; }
+.noi table:has(.chon-de) a { word-break: normal; }
