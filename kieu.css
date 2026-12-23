@@ -240,3 +240,6 @@ table.bang th { color: var(--mo); font-weight: 500; font-size: 12px; text-transf
 .nut.chon-de.chinh:disabled { opacity: 1; }
 tr.da-chon td { background: var(--mat2); font-weight: 600; }
 .bl > div > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.noi table:has(.chon-de) td, .noi table:has(.chon-de) th { word-break: normal; overflow-wrap: normal; min-width: 130px; }
+.noi table:has(.chon-de) td:first-child, .noi table:has(.chon-de) th:first-child { min-width: 0; }
+.noi:has(.chon-de) { overflow-x: auto; }
