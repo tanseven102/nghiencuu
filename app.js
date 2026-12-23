@@ -97,6 +97,27 @@ function mdRa(text) {
   const html = DOMPurify.sanitize(marked.parse(t, { gfm: true, breaks: false }), { ADD_ATTR: ['target'] });
   return html.replace(/<a href="http/g, '<a target="_blank" rel="noopener" href="http');
 }
+// Nút «Chọn» đề (anh Tân 23/12/2026): bài có dấu <!--chon-de--> thì cột # của bảng đầu thành nút.
+// Bấm = gửi 1 bình luận «✅ CHỌN ĐỀ n: tên»; máy chính (bang/chon_de.py) đọc rồi trả tiêu đề đề xuất vào bình luận.
+const CHON_DAU = '<!--chon-de', CHON_RE = /^✅ CHỌN ĐỀ (\d+):/;
+function ganNutChon(veLai) {
+  dl.bai.filter((b) => String(b.noi_dung || '').includes(CHON_DAU)).forEach((b) => {
+    const bang = document.querySelector(`[id="bai-${b.id}"] .noi table`); if (!bang) return;
+    const cu = (b.binh_luan || []).map((c) => CHON_RE.exec(c.noi_dung)).filter(Boolean).pop(), dangChon = cu && cu[1];
+    bang.querySelectorAll('tbody tr').forEach((tr) => {
+      const o = tr.cells[0], n = o.textContent.trim(), ten = tr.cells[1].textContent.trim(); if (!/^\d+$/.test(n)) return;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'nut chon-de' + (n === dangChon ? ' chinh' : '');
+      x.textContent = (n === dangChon ? '✓ Đã chọn ' : 'Chọn ') + n; x.disabled = n === dangChon; x.setAttribute('aria-label', `Chọn đề ${n}: ${ten}`);
+      if (n === dangChon) tr.classList.add('da-chon');
+      x.onclick = async () => {
+        bang.querySelectorAll('.chon-de').forEach((y) => (y.disabled = true));
+        try { await goi('binh_luan', { bai_id: b.id, noi_dung: `✅ CHỌN ĐỀ ${n}: ${ten}` }); await veLai(); bao(`Đã gửi đề ${n}. Vài phút nữa có tiêu đề ở dưới bài.`); }
+        catch (err) { bang.querySelectorAll('.chon-de').forEach((y) => (y.disabled = false)); bao(err.message); }
+      };
+      o.replaceChildren(x);
+    });
+  });
+}
 function laChu() { return toi && toi.vai === 'chu'; }
 
 // ───────── khung ─────────
@@ -308,6 +329,7 @@ async function trangDuAn(ma, muc) {
     </article>`).join('') || (muc !== 'tong_quan' && muc !== 'tai_lieu' ? `<div class="rong">${coQG ? `Chưa có tiêu đề nào cho ${e((qgDs(d).find((q) => q[0] === qg) || [])[1])}.` : `Mục «${m.ten}» chưa có bài nào.`}<br><br><button class="nut chinh" id="vietBai2">＋ Viết bài đầu tiên</button></div>` : '');
   khung(`<div class="da">${ben}<section>${than}</section></div>`, 'du_an');
 
+  ganNutChon(() => trangDuAn(ma, muc));
   document.querySelectorAll('[data-qg]').forEach((x) => (x.onclick = () => { qgChon[ma] = x.dataset.qg; trangDuAn(ma, muc); }));
   document.getElementById('suaDA').onclick = () => hopDuAn(d);
   document.getElementById('vietBai').onclick = () => hopBai(null, muc);

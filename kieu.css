@@ -234,3 +234,9 @@ table.bang th { color: var(--mo); font-weight: 500; font-size: 12px; text-transf
 /* Bảng kiểm soát */
 .trang.rong-het { max-width: none; padding: 0; }
 .khung-bang { display: block; width: 100%; height: calc(100dvh - 64px); border: 0; background: #f7f7f8; }
+
+/* Nút chọn đề (23/12/2026) */
+.nut.chon-de { height: 44px; white-space: nowrap; font-weight: 700; }
+.nut.chon-de.chinh:disabled { opacity: 1; }
+tr.da-chon td { background: var(--mat2); font-weight: 600; }
+.bl > div > div { white-space: pre-wrap; overflow-wrap: anywhere; }
