@@ -460,6 +460,7 @@ async function trangDuAn(ma, muc) {
         <a class="nut nho" href="${e(linkTep[t.duong_dan] || '#')}" target="_blank" rel="noopener">Mở</a>
         ${laChu() || t.tai_boi === toi.email ? `<button class="nut nho nhe do" data-xoa-tep="${e(t.id)}">Xoá</button>` : ''}</div>`).join('') || '<div class="phu">Chưa có tệp.</div>'}</div></div>`;
   }
+  if (baiMuc.length > 3) than += `<nav class="hop muc-luc" aria-label="Các bài trong mục"><b>Có ${baiMuc.length} bài, bấm để tới:</b>${baiMuc.map((b) => `<button type="button" class="nut nho" data-toi="${e(b.id)}">${e(b.tieu_de)}</button>`).join('')}</nav>`;
   than += baiMuc.map((b) => `<article class="bai" id="bai-${e(b.id)}">
       <header>${av(tenNguoi(b.ten_tac_gia, b.tac_gia), b.anh_tac_gia)}<h3>${b.ghim ? '📌 ' : ''}${e(b.tieu_de)}</h3>
         <span class="meta">${e(tenNguoi(b.ten_tac_gia, b.tac_gia))} · ${luc(b.sua_luc)}</span>
@@ -471,6 +472,7 @@ async function trangDuAn(ma, muc) {
     </article>`).join('') || (muc !== 'tong_quan' && muc !== 'tai_lieu' ? `<div class="rong">${coQG ? `Chưa có tiêu đề nào cho ${e((qgDs(d).find((q) => q[0] === qg) || [])[1])}.` : `Mục «${m.ten}» chưa có bài nào.`}<br><br><button class="nut chinh" id="vietBai2">＋ Viết bài đầu tiên</button></div>` : '');
   khung(`<div class="da">${ben}<section>${than}</section></div>`, ma === TONG_QUAN ? 'tong' : 'du_an');
 
+  document.querySelectorAll('[data-toi]').forEach((x) => (x.onclick = () => document.getElementById('bai-' + x.dataset.toi).scrollIntoView({ behavior: 'smooth', block: 'start' })));
   ganNutChon(() => trangDuAn(ma, muc));
   document.querySelectorAll('[data-qg]').forEach((x) => (x.onclick = () => { qgChon[ma] = x.dataset.qg; trangDuAn(ma, muc); }));
   document.getElementById('suaDA').onclick = () => hopDuAn(d);
@@ -675,12 +677,17 @@ async function trangBang(tab) {
 }
 
 // ───────── điều hướng ─────────
+// #/du-an/<mã>/<mục>/<vài chữ đầu tiêu đề> → cuộn tới đúng bài đó
+function toiBai(chu) {
+  const b = [...document.querySelectorAll('article.bai')].find((x) => x.querySelector('h3').textContent.includes(chu));
+  if (b) b.scrollIntoView({ block: 'start' });
+}
 async function diTheoDuong() {
   if (!phien) return manDangNhap();
   const p = location.hash.replace(/^#\/?/, '').split('/');
   try {
     if (!daTaiSo) await taiSoKenh();
-    if (p[0] === 'du-an' && p[1]) await trangDuAn(decodeURIComponent(p[1]), p[2]);
+    if (p[0] === 'du-an' && p[1]) { await trangDuAn(decodeURIComponent(p[1]), p[2]); if (p[3]) toiBai(decodeURIComponent(p[3])); }
     else if (p[0] === 'team') await trangTeam();
     else if (p[0] === 'bang') await trangBang(p[1]);
     else if (p[0] === 'du-an') await trangChu();

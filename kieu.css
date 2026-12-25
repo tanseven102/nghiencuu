@@ -311,3 +311,9 @@ h1 .nghia { font-size: 19px; } h3 .nghia { font-size: .92em; }
 .noi.md table td, .noi.md table th, .noi.md table a { word-break: normal; overflow-wrap: normal; }
 .noi.md table td, .noi.md table th { min-width: 64px; }
 .noi.md table a[href*="youtu.be"], .noi.md table a[href*="watch"] { overflow-wrap: break-word; }
+
+/* mục lục bấm nhảy tới từng bài (25/12) */
+.muc-luc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+.muc-luc b { flex-basis: 100%; }
+.muc-luc .nut { white-space: normal; height: auto; min-height: 34px; text-align: left; }
+article.bai { scroll-margin-top: 72px; }
