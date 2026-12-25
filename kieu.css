@@ -301,3 +301,4 @@ h2.cach { margin-top: 36px; }
 .ten-nhom { font-size: 15.5px; margin: 0 0 10px; }
 .ghi-do { margin: -6px 0 14px; }
 .noi table img[src*="i.ytimg.com"] { width: 160px; max-width: none; margin: 0; }
+.ghi-nhom { max-width: 860px; margin: 0 0 12px; line-height: 1.6; color: var(--chu2); }
