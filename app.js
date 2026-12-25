@@ -122,6 +122,7 @@ function laChu() { return toi && toi.vai === 'chu'; }
 
 // ───────── sổ kênh (anh Tân 25/12/2026) ─────────
 // Tên kênh nằm trong dữ liệu (bài <!--so-kenh--> của dự án so-kenh, bang/so_kenh.py đẩy lên), không ghi cứng ở đây vì mã này công khai.
+const TONG_QUAN = 'nghien-cuu-tong-quan';   // nút «Nghiên cứu tổng quan» (anh Tân 25/12/2026)
 const SO_KENH = 'so-kenh', SK_DAU = '<!--so-kenh-->';
 // Nghĩa tiếng Việt trong ngoặc sau mọi tiêu đề nước ngoài (anh Tân 25/12/2026). Sổ ở bang/nghia.txt, bang/so_kenh.py đẩy lên.
 let nghia = {}, nghiaRe = null;
@@ -193,7 +194,7 @@ async function trangKenhDs() {
       <span class="nut chinh vao-kenh">Vào làm việc</span></div></a>`;
   }).join('') || '<div class="rong">Chưa có sổ kênh.</div>';
   khung(`<div class="dau-trang"><div><h1>Chọn kênh</h1><div class="phu">${soKenh.length} kênh. Bấm vào kênh nào là thấy câu lệnh bìa và bài nghiên cứu của riêng kênh đó.</div></div>
-    <a class="nut" href="#/du-an">Tất cả dự án nghiên cứu</a></div><div class="luoi luoi-kenh">${the}</div>`, 'kenh');
+    <div class="hang"><a class="nut chinh" href="#/du-an/${TONG_QUAN}">🧭 Nghiên cứu tổng quan</a><a class="nut" href="#/du-an">Tất cả dự án nghiên cứu</a></div></div><div class="luoi luoi-kenh">${the}</div>`, 'kenh');
 }
 
 async function trangKenh(ma) {
@@ -259,6 +260,7 @@ function khung(noi, dang) {
       <a class="logo" href="#/"><span class="dau">NC</span><span>T-NGHIÊN CỨU <small>· Tân Seven</small></span></a>
       <nav class="giua">
         <a href="#/" class="${dang === 'kenh' ? 'dang' : ''}">Kênh</a>
+        <a href="#/du-an/${TONG_QUAN}" class="${dang === 'tong' ? 'dang' : ''}">Nghiên cứu tổng quan</a>
         <a href="#/du-an" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
         <a href="#/bang" class="${dang === 'bang' ? 'dang' : ''}">Bảng kiểm soát</a>
         <a href="#/team" class="${dang === 'team' ? 'dang' : ''}">Team</a>
@@ -418,7 +420,7 @@ async function taiLen(file, du_an_id, dinh_kem = true) {
 async function trangDuAn(ma, muc) {
   const kDA = kenhCuaDuAn(ma), kCu = localStorage.getItem('nc_kenh_mo');
   kenhMo = (kDA.find((k) => k.ma === kCu) || (kDA.length === 1 ? kDA[0] : {})).ma || '';
-  if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', 'du_an');
+  if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', ma === TONG_QUAN ? 'tong' : 'du_an');
   dl = await goi('du_an', { ma });
   dl.bai = dl.bai.filter((b) => !baiAn(b));
   linkTep = { ...linkTep, ...dl.link };
@@ -467,7 +469,7 @@ async function trangDuAn(ma, muc) {
       <footer>${(b.binh_luan || []).map((c) => `<div class="bl">${av(tenNguoi(c.ten, c.email), c.anh, true)}<div><span class="ten">${e(tenNguoi(c.ten, c.email))}</span><span class="luc">${luc(c.luc)}</span><div>${e(c.noi_dung)}</div></div></div>`).join('')}
         <form class="o-bl" data-bl="${e(b.id)}"><input type="text" placeholder="Góp ý cho bài này…"><button class="nut nho">Gửi</button></form></footer>
     </article>`).join('') || (muc !== 'tong_quan' && muc !== 'tai_lieu' ? `<div class="rong">${coQG ? `Chưa có tiêu đề nào cho ${e((qgDs(d).find((q) => q[0] === qg) || [])[1])}.` : `Mục «${m.ten}» chưa có bài nào.`}<br><br><button class="nut chinh" id="vietBai2">＋ Viết bài đầu tiên</button></div>` : '');
-  khung(`<div class="da">${ben}<section>${than}</section></div>`, 'du_an');
+  khung(`<div class="da">${ben}<section>${than}</section></div>`, ma === TONG_QUAN ? 'tong' : 'du_an');
 
   ganNutChon(() => trangDuAn(ma, muc));
   document.querySelectorAll('[data-qg]').forEach((x) => (x.onclick = () => { qgChon[ma] = x.dataset.qg; trangDuAn(ma, muc); }));
