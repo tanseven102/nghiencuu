@@ -120,22 +120,125 @@ function ganNutChon(veLai) {
 }
 function laChu() { return toi && toi.vai === 'chu'; }
 
+// ───────── sổ kênh (anh Tân 25/12/2026) ─────────
+// Tên kênh nằm trong dữ liệu (bài <!--so-kenh--> của dự án so-kenh, bang/so_kenh.py đẩy lên), không ghi cứng ở đây vì mã này công khai.
+const SO_KENH = 'so-kenh', SK_DAU = '<!--so-kenh-->';
+let soKenh = [], kenhMo = '', daTaiSo = false;
+async function taiSoKenh() {
+  try {
+    const b = (await goi('du_an', { ma: SO_KENH })).bai.find((x) => String(x.noi_dung || '').startsWith(SK_DAU));
+    soKenh = b ? JSON.parse(b.noi_dung.slice(SK_DAU.length)) : []; daTaiSo = true;
+  } catch (err) { if (!phien) throw err; soKenh = []; }
+}
+const kenhCuaDuAn = (ma) => soKenh.filter((k) => k.du_an.includes(ma) || k.chung.includes(ma));
+const baiAn = (b) => laBang(b) || /^<!--(dt-|bia-xong|bia-an|so-kenh)/.test(String(b.noi_dung || ''));
+const docDau = (j, dau) => { const b = j.bai.find((x) => String(x.noi_dung || '').startsWith(dau)); try { return b ? JSON.parse(b.noi_dung.slice(dau.length)) : null; } catch (_) { return null; } };
+// Câu lệnh bìa của từng kênh, lấy từ bảng kiểm soát; bỏ ô anh đã xoá, đánh dấu ô anh đã làm.
+function biaTheoKenh(j) {
+  const bang = j.bai.find((x) => laBang(x) && x.tac_gia === 'may@tanseven' && x.sua_boi === 'may@tanseven'), ra = {};
+  if (!bang) return ra;
+  const xong = docDau(j, '<!--bia-xong-->') || [], an = docDau(j, '<!--bia-an-->') || [];
+  for (const v of JSON.parse(bang.noi_dung.slice(BANG_DAU.length)).api['/nhan-ban'].ds) for (const o of v.bia_o || []) {
+    if (!o.k || an.includes('ma:' + v.ma) || an.includes(o.t2)) continue;
+    const x = v.bia && v.bia.ban && v.bia.ban[o.n], c = x && x.chu[0];
+    (ra[o.k] ||= []).push({ ma: v.ma, t2: o.t2, ten: o.ten || '', phim: String(v.bia_ten || v.ten || v.ma).split(' · ').pop(), td: o.td || '', moi: o.moi || 0,
+      tt: xong.includes(o.t2) ? 'xong' : o.tt, chu: c ? c.goc : '', nghia: c ? c.nghia : '', lenh: c ? x.lenh.replace('{TRANG}', c.trang).replace('{VANG}', c.vang) : '' });
+  }
+  for (const k in ra) ra[k].sort((a, b) => b.moi - a.moi);
+  return ra;
+}
+// Windows không vẽ được cờ emoji (chỉ hiện chữ US) → dùng ô chữ mã nước.
+const maNuoc = (k) => [...k.co].map((c) => String.fromCharCode(c.codePointAt(0) - 127397)).join('');
+const LOGO_KENH = (k) => `<span class="co-kenh" aria-hidden="true">${e(maNuoc(k))}</span>`;
+const ttKenh = (k) => { const t = TRANG_THAI[k.tt] || TRANG_THAI.dang_lam; return `<span class="chip ${t[1]}">${t[0]}</span>`; };
+
+async function trangKenhDs() {
+  kenhMo = '';
+  khung('<div class="dang-tai">Đang tải kênh…</div>', 'kenh');
+  const [tq, j] = await Promise.all([goi('tong_quan'), goi('du_an', { ma: BANG_DU_AN })]);
+  toi = tq.nguoi;
+  const bia = biaTheoKenh(j), dem = Object.fromEntries(tq.du_an.map((d) => [d.ma, Object.values(d.dem || {}).reduce((a, b) => a + Number(b), 0)]));
+  dem[BANG_DU_AN] = j.bai.filter((b) => !baiAn(b)).length;
+  const the = soKenh.map((k) => {
+    const cho = (bia[k.ma] || []).filter((o) => o.tt === 've').length, bai = k.du_an.reduce((s, m) => s + (dem[m] || 0), 0);
+    return `<a class="the the-kenh ${k.tt === 'tam_dung' ? 'nghi' : ''}" href="#/kenh/${e(k.ma)}"><div class="than">
+      <div class="dau-kenh">${LOGO_KENH(k)}<div><h3>${e(k.ten)}</h3><div class="goi-kenh">${e(k.goi)}</div></div></div>
+      <div class="mt">${e(k.mo_ta)}</div>
+      <div class="hang-chip">${ttKenh(k)}<span class="chip ${cho ? 'do' : ''}">🖼️ ${cho ? cho + ' bìa chờ vẽ' : 'Không có bìa chờ'}</span>${bai ? `<span class="chip">📚 ${bai} bài</span>` : ''}</div>
+      <span class="nut chinh vao-kenh">Vào làm việc</span></div></a>`;
+  }).join('') || '<div class="rong">Chưa có sổ kênh.</div>';
+  khung(`<div class="dau-trang"><div><h1>Chọn kênh</h1><div class="phu">${soKenh.length} kênh. Bấm vào kênh nào là thấy câu lệnh bìa và bài nghiên cứu của riêng kênh đó.</div></div>
+    <a class="nut" href="#/du-an">Tất cả dự án nghiên cứu</a></div><div class="luoi luoi-kenh">${the}</div>`, 'kenh');
+}
+
+async function trangKenh(ma) {
+  const k = soKenh.find((x) => x.ma === ma);
+  if (!k) { location.hash = '#/'; return; }
+  kenhMo = ma; localStorage.setItem('nc_kenh_mo', ma);
+  khung('<div class="dang-tai">Đang mở kênh…</div>', 'kenh');
+  const cacDA = [...new Set([BANG_DU_AN, ...k.du_an, ...k.chung])], tai = await Promise.all(cacDA.map((m) => goi('du_an', { ma: m })));
+  if (!toi) toi = (await goi('toi')).nguoi;
+  if (location.hash.replace(/^#\/?/, '').split('/')[1] !== ma) return;   // anh đã bấm sang kênh khác trong lúc tải
+  const kho = Object.fromEntries(cacDA.map((m, i) => [m, tai[i]])), bia = biaTheoKenh(kho[BANG_DU_AN])[ma] || [];
+  const nhom = (ds) => { const g = {}; ds.forEach((o) => (g[o.ma] ||= []).push(o)); return Object.entries(g); };
+  const moi = (o) => o.tt === 've' && Date.now() / 1000 - o.moi < 172800;
+  const NHAN = { ve: ['Phim xong, chờ vẽ bìa', 'do'], dung: ['Phim đang dựng', 'vang'], xong: ['Đã có bìa', 'xanh'] };
+  const boCo = (t) => t.replace(/^[\u{1F1E6}-\u{1F1FF}]+ ?/u, '');
+  const oBia = (o, nhieu) => `<div class="o-bia"><div class="hang-chip">${moi(o) ? '<span class="chip tim">Mới</span>' : ''}<span class="chip ${NHAN[o.tt][1]}">${NHAN[o.tt][0]}</span></div>
+    ${/bìa/i.test(o.ten) || nhieu ? `<b>${e(boCo(o.ten))}</b>` : ''}
+    ${o.chu ? `<div>Chữ trên bìa: <b>${e(o.chu)}</b> <span class="phu">(${e(o.nghia)})</span></div>` : ''}
+    <div class="hang">${o.lenh ? `<button class="nut chinh" data-chep="${e(o.t2)}">Chép câu lệnh</button>` : '<span class="phu">Chưa có câu lệnh.</span>'}${o.tt !== 'xong' ? `<button class="nut" data-lam="${e(o.t2)}">Đã làm</button>` : ''}</div>
+    ${o.lenh ? `<details><summary>Đọc câu lệnh</summary><pre>${e(o.lenh)}</pre></details>` : ''}<div class="phu nho-chu">Lưu ảnh tên ${e(o.t2)}.jpg</div></div>`;
+  const phim = (ds) => nhom(ds).map(([m, os]) => { const ten = os.find((o) => o.td && !/^(Chưa|Phim|Bản)/.test(o.td)); return `<section class="hop phim-bia ${os.length > 1 ? 'rong-cot' : ''}"><h3><span class="mono">${e(m)}</span> ${e(ten ? ten.td : os[0].phim)}</h3><div class="luoi-bia">${os.map((o) => oBia(o, os.length > 1)).join('')}</div></section>`; }).join('');
+  const can = bia.filter((o) => o.tt !== 'xong'), xong = bia.filter((o) => o.tt === 'xong');
+  const dsBai = (m) => kho[m].bai.filter((b) => !baiAn(b)).sort((a, b) => (b.ghim - a.ghim) || String(b.sua_luc).localeCompare(String(a.sua_luc)));
+  const khoiDA = (m) => { const d = kho[m].du_an, ds = dsBai(m); return `<div class="hop kho-bai"><div class="hang dau-kho"><h3>${e(d.ten)}</h3><a class="nut nho" href="#/du-an/${e(m)}">Mở cả dự án</a></div>
+    ${ds.map((b) => dongBai(m, b)).join('') || '<div class="phu">Chưa có bài.</div>'}</div>`; };
+  const dongBai = (m, b) => `<a class="dong-bai" href="#/du-an/${e(m)}/${e(b.muc)}"><span class="chip">${(MUC_TEN[b.muc] || { ten: b.muc }).ten}</span><span class="t">${b.ghim ? '📌 ' : ''}${e(b.tieu_de)}</span><span class="phu">${luc(b.sua_luc)}</span></a>`;
+  const baiBia = k.du_an.flatMap((m) => dsBai(m).filter((b) => b.muc === 'thumbnail').map((b) => dongBai(m, b)));
+  const soBai = k.du_an.reduce((s, m) => s + dsBai(m).length, 0);
+  khung(`<div class="dai-kenh" role="group" aria-label="Chọn kênh">${soKenh.map((x) => `<a class="nut ${x.ma === ma ? 'chinh' : ''}" ${x.ma === ma ? 'aria-current="page"' : ''} href="#/kenh/${e(x.ma)}">${e(x.ten)}</a>`).join('')}</div>
+    <div class="dau-trang"><div class="dau-kenh">${LOGO_KENH(k)}<div><h1>${e(k.ten)}</h1><div class="phu">${e(k.goi)} · ${e(k.tieng)}. ${e(k.mo_ta)}</div></div></div>
+      <div class="hang">${ttKenh(k)}<a class="nut" target="_blank" rel="noopener" href="https://www.youtube.com/${encodeURIComponent(k.yt)}">Xem trên YouTube</a></div></div>
+    <h2 id="muc-bia">🖼️ Câu lệnh vẽ bìa <span class="phu">(${can.length})</span></h2>
+    ${can.length ? `<div class="luoi-phim">${phim(can)}</div>` : (baiBia.length ? '' : '<div class="rong gon">Không có bìa nào chờ vẽ.</div>')}
+    ${baiBia.length ? `<div class="hop kho-bai"><h3>Bài viết về bìa</h3>${baiBia.join('')}</div>` : ''}
+    ${xong.length ? `<details class="da-xong"><summary>Bìa đã làm (${xong.length})</summary><div class="luoi-phim">${phim(xong)}</div></details>` : ''}
+    <h2 id="muc-bai" class="cach">📚 Bài nghiên cứu và kế hoạch <span class="phu">(${soBai})</span></h2>
+    ${k.du_an.map(khoiDA).join('') || '<div class="rong gon">Kênh này chưa có dự án nghiên cứu riêng.</div>'}
+    ${k.chung.length ? `<details class="da-xong"><summary>Kho dùng chung với kênh khác</summary>${k.chung.map(khoiDA).join('')}</details>` : ''}`, 'kenh');
+  document.querySelectorAll('[data-chep]').forEach((x) => (x.onclick = async () => {
+    const o = bia.find((y) => y.t2 === x.dataset.chep);
+    try { await navigator.clipboard.writeText(o.lenh); x.textContent = 'Đã chép'; } catch (_) { const d = x.closest('.o-bia').querySelector('details'); d.open = true; getSelection().selectAllChildren(d.querySelector('pre')); bao('Đã bôi đen câu lệnh, bấm Ctrl+C để chép'); return; }
+    setTimeout(() => (x.textContent = 'Chép câu lệnh'), 1800);
+  }));
+  document.querySelectorAll('[data-lam]').forEach((x) => (x.onclick = async () => {
+    x.disabled = true;
+    try { await luuBiaXong(x.dataset.lam); bao('Đã đánh dấu xong'); trangKenh(ma); } catch (err) { x.disabled = false; bao(err.message); }
+  }));
+  window.scrollTo(0, 0);
+}
+
 // ───────── khung ─────────
 function khung(noi, dang) {
   $app.innerHTML = `
     <header class="top">
       <a class="logo" href="#/"><span class="dau">NC</span><span>T-NGHIÊN CỨU <small>· Tân Seven</small></span></a>
       <nav class="giua">
-        <a href="#/" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
+        <a href="#/" class="${dang === 'kenh' ? 'dang' : ''}">Kênh</a>
+        <a href="#/du-an" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
         <a href="#/bang" class="${dang === 'bang' ? 'dang' : ''}">Bảng kiểm soát</a>
         <a href="#/team" class="${dang === 'team' ? 'dang' : ''}">Team</a>
       </nav>
+      ${soKenh.length ? `<select id="chonKenh" class="chon-kenh" aria-label="Chọn kênh"><option value="">📺 Chọn kênh…</option>${soKenh.map((k) => `<option value="${e(k.ma)}" ${k.ma === kenhMo ? 'selected' : ''}>${e(k.ten)} · ${e(k.goi)}</option>`).join('')}</select>` : ''}
       <button class="nut nhe nho" id="doiNen" title="Đổi nền sáng / tối">${document.documentElement.dataset.nen === 'toi' ? '☀️' : '🌙'}</button>
       <div class="nguoi-toi">${av(toi?.ten || toi?.email, toi?.anh)}
         <button class="nut nhe nho" id="ra">Đăng xuất</button></div>
     </header>
     <main class="trang">${noi}</main>`;
   document.getElementById('ra').onclick = () => dangXuat();
+  const ck = document.getElementById('chonKenh');
+  if (ck) ck.onchange = () => { location.hash = ck.value ? '#/kenh/' + ck.value : '#/'; };
   document.getElementById('doiNen').onclick = () => {
     const toiNen = document.documentElement.dataset.nen === 'toi';
     if (toiNen) delete document.documentElement.dataset.nen; else document.documentElement.dataset.nen = 'toi';
@@ -180,9 +283,11 @@ async function dangXuat(hetHan) {
 
 // ───────── trang chủ: danh sách dự án ─────────
 async function trangChu() {
+  kenhMo = '';
   khung('<div class="dang-tai">Đang tải dự án…</div>', 'du_an');
   const j = await goi('tong_quan');
   toi = j.nguoi;
+  j.du_an = j.du_an.filter((d) => d.ma !== SO_KENH);
   const the = j.du_an.map((d) => {
     const dem = d.dem || {}, xong = MUC.filter((m) => dem[m.ma] || (m.ma === 'tai_lieu' && Number(d.so_tep))).length;
     const tt = TRANG_THAI[d.trang_thai] || TRANG_THAI.dang_nghien_cuu;
@@ -197,7 +302,7 @@ async function trangChu() {
         <div class="chan"><span>${so(Object.values(dem).reduce((a, b) => a + Number(b), 0))} bài · ${so(d.so_tep)} tệp</span><span>Cập nhật ${luc(d.sua_luc)}</span></div>
       </div></a>`;
   }).join('');
-  const hd = j.hoat_dong.map((h) => {
+  const hd = j.hoat_dong.filter((h) => (h.chi_tiet || {}).du_an !== SO_KENH && (h.chi_tiet || {}).ma !== SO_KENH && !/^Sổ kênh/.test((h.chi_tiet || {}).ten || '')).map((h) => {
     const c = h.chi_tiet || {};
     const vat = c.tieu_de ? `«${e(c.tieu_de)}»` : c.ten ? `«${e(c.ten)}»` : c.email ? e(c.email) : '';
     const noi = c.du_an && c.ten_du_an ? ` trong <a href="#/du-an/${e(c.du_an)}">${e(c.ten_du_an)}</a>` : '';
@@ -262,7 +367,7 @@ function hopDuAn(d, thiSan) {
   const x = m.querySelector('#xoaDA');
   if (x) x.onclick = async () => {
     if (!confirm(`Xoá hẳn dự án «${d.ten}» và mọi bài bên trong?`)) return;
-    try { await goi('xoa_du_an', { id: d.id }); m.remove(); location.hash = '#/'; bao('Đã xoá'); } catch (err) { bao(err.message); }
+    try { await goi('xoa_du_an', { id: d.id }); m.remove(); location.hash = '#/du-an'; bao('Đã xoá'); } catch (err) { bao(err.message); }
   };
 }
 
@@ -278,9 +383,11 @@ async function taiLen(file, du_an_id, dinh_kem = true) {
 
 // ───────── trang dự án ─────────
 async function trangDuAn(ma, muc) {
+  const kDA = kenhCuaDuAn(ma), kCu = localStorage.getItem('nc_kenh_mo');
+  kenhMo = (kDA.find((k) => k.ma === kCu) || (kDA.length === 1 ? kDA[0] : {})).ma || '';
   if (!dl || dl.du_an.ma !== ma) khung('<div class="dang-tai">Đang mở dự án…</div>', 'du_an');
   dl = await goi('du_an', { ma });
-  dl.bai = dl.bai.filter((b) => !laBang(b) && !/^<!--(dt-|bia-xong|bia-an)/.test(String(b.noi_dung || '')));
+  dl.bai = dl.bai.filter((b) => !baiAn(b));
   linkTep = { ...linkTep, ...dl.link };
   if (!toi) toi = (await goi('toi')).nguoi;
   muc = MUC_TEN[muc] ? muc : 'tong_quan';
@@ -301,7 +408,7 @@ async function trangDuAn(ma, muc) {
     baiMuc = baiMuc.filter((b) => qgCua(b, d) === qg);
   }
   let than = `<div class="dau-muc">
-      <div class="duong"><a href="#/">Dự án</a> / ${e(d.ten)} / ${m.ten}</div>
+      <div class="duong">${kenhMo ? `<a href="#/kenh/${e(kenhMo)}">← Về kênh ${e(soKenh.find((k) => k.ma === kenhMo).ten)}</a>` : '<a href="#/du-an">Dự án</a>'} / ${e(d.ten)} / ${m.ten}</div>
       <div class="hang" style="justify-content:space-between;align-items:flex-start"><h1>${m.bt} ${m.ten}</h1><button class="nut chinh" id="vietBai">＋ Viết bài</button></div>
       ${muc === 'tong_quan' && d.mo_ta ? `<div class="phu" style="font-size:15px;margin-top:6px">${e(d.mo_ta)}</div>` : ''}
       <div class="goi-y"><b>Mục này cần trả lời:</b><ul>${m.goi.map((g) => `<li>${e(g)}</li>`).join('')}</ul></div>
@@ -441,6 +548,7 @@ async function taoLink(email) {
 }
 
 async function trangTeam() {
+  kenhMo = '';
   khung('<div class="dang-tai">Đang tải team…</div>', 'team');
   const j = await goi('team');
   toi = j.toi;
@@ -478,7 +586,16 @@ async function trangTeam() {
 // Nội dung là một bài đặc biệt do máy chính đẩy lên (dòng đầu <!--bang-->); bang.html chỉ là khung hiển thị.
 const BANG_DU_AN = 'du-lich-bui', BANG_DAU = '<!--bang-->';
 const laBang = (b) => String(b.noi_dung || '').startsWith(BANG_DAU);
+const BX_DAU = '<!--bia-xong-->';
+async function luuBiaXong(t2) {
+  const moi = await goi('du_an', { ma: BANG_DU_AN }), cu = moi.bai.find((x) => String(x.noi_dung || '').startsWith(BX_DAU));
+  let ds = []; try { ds = cu ? JSON.parse(cu.noi_dung.slice(BX_DAU.length)) : []; } catch (e) {}
+  if (!ds.includes(t2)) ds.push(t2);
+  await goi('luu_bai', { id: cu?.id, du_an_id: moi.du_an.id, muc: 'ke_hoach', tieu_de: 'Thumbnail đã làm (nút Đã làm)', noi_dung: BX_DAU + JSON.stringify(ds), ghim: false });
+  window.__biaXong = ds;
+}
 async function trangBang(tab) {
+  kenhMo = '';
   khung('<div class="dang-tai">Đang tải bảng…</div>', 'bang');
   const j = await goi('du_an', { ma: BANG_DU_AN });
   if (!toi) { toi = (await goi('toi')).nguoi; khung('', 'bang'); }
@@ -487,15 +604,9 @@ async function trangBang(tab) {
   if (!b) { $t.innerHTML = '<div class="rong">Chưa có bảng nào được đưa lên.</div>'; return; }
   window.__bang = JSON.parse(b.noi_dung.slice(BANG_DAU.length));
   // Nút «Đã làm» ô thumbnail (anh Tân 19/12/2026): lưu thành 1 bài <!--bia-xong--> trong dự án; máy chính đọc lại khi đẩy bảng.
-  const BX_DAU = '<!--bia-xong-->', bx = j.bai.find((x) => String(x.noi_dung || '').startsWith(BX_DAU));
+  const bx = j.bai.find((x) => String(x.noi_dung || '').startsWith(BX_DAU));
   try { window.__biaXong = bx ? JSON.parse(bx.noi_dung.slice(BX_DAU.length)) : []; } catch (e) { window.__biaXong = []; }
-  window.__luuBiaXong = async (t2) => {
-    const moi = await goi('du_an', { ma: BANG_DU_AN }), cu = moi.bai.find((x) => String(x.noi_dung || '').startsWith(BX_DAU));
-    let ds = []; try { ds = cu ? JSON.parse(cu.noi_dung.slice(BX_DAU.length)) : []; } catch (e) {}
-    if (!ds.includes(t2)) ds.push(t2);
-    await goi('luu_bai', { id: cu?.id, du_an_id: moi.du_an.id, muc: 'ke_hoach', tieu_de: 'Thumbnail đã làm (nút Đã làm)', noi_dung: BX_DAU + JSON.stringify(ds), ghim: false });
-    window.__biaXong = ds;
-  };
+  window.__luuBiaXong = luuBiaXong;
   // Nút «Xoá» ô thumbnail (anh Tân 21/12/2026): chỉ ẨN ô/video khỏi tab Thumbnail, lưu thành 1 bài <!--bia-an--> (["V008-MY-BIA-ANH", "ma:V007", …]).
   const BA_DAU = '<!--bia-an-->', ba = j.bai.find((x) => String(x.noi_dung || '').startsWith(BA_DAU));
   try { window.__biaAn = ba ? JSON.parse(ba.noi_dung.slice(BA_DAU.length)) : []; } catch (e) { window.__biaAn = []; }
@@ -533,9 +644,13 @@ async function diTheoDuong() {
   if (!phien) return manDangNhap();
   const p = location.hash.replace(/^#\/?/, '').split('/');
   try {
+    if (!daTaiSo) await taiSoKenh();
     if (p[0] === 'du-an' && p[1]) await trangDuAn(decodeURIComponent(p[1]), p[2]);
     else if (p[0] === 'team') await trangTeam();
     else if (p[0] === 'bang') await trangBang(p[1]);
+    else if (p[0] === 'du-an') await trangChu();
+    else if (p[0] === 'kenh' && p[1]) await trangKenh(decodeURIComponent(p[1]));
+    else if (soKenh.length) await trangKenhDs();
     else await trangChu();
   } catch (err) {
     if (phien) khung(`<div class="rong">${e(err.message)}<br><br><a class="nut" href="#/">Về trang dự án</a></div>`, '');
