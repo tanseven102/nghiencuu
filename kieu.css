@@ -317,3 +317,8 @@ h1 .nghia { font-size: 19px; } h3 .nghia { font-size: .92em; }
 .muc-luc b { flex-basis: 100%; }
 .muc-luc .nut { white-space: normal; height: auto; min-height: 34px; text-align: left; }
 article.bai { scroll-margin-top: 72px; }
+@media (max-width: 760px) {
+  article.bai { scroll-margin-top: 170px; }
+  .bai > header { flex-wrap: wrap; }
+  .bai > header h3 { flex: 1 1 calc(100% - 48px); }
+}
