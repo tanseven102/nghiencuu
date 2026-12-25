@@ -108,7 +108,7 @@ h2 { font-size: 18px; letter-spacing: -.01em; margin: 0 0 12px; }
 .hd .luc { color: var(--mo); font-size: 12px; }
 
 /* ── trang dự án ── */
-.da { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: start; }
+.da { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: start; }
 .ben { position: sticky; top: 76px; }
 .ben .ten-da { font-weight: 700; font-size: 15px; margin-bottom: 2px; letter-spacing: -.01em; }
 .muc-ds { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 1px; }
@@ -211,7 +211,7 @@ table.bang th { color: var(--mo); font-weight: 500; font-size: 12px; text-transf
 .dang-tai { color: var(--mo); padding: 40px; text-align: center; }
 
 @media (max-width: 920px) {
-  .hai-cot, .da { grid-template-columns: 1fr; }
+  .hai-cot, .da { grid-template-columns: minmax(0, 1fr); }
   .ben { position: static; }
   .top nav { display: none; }
   .trang { padding: 18px 14px 60px; }
@@ -302,3 +302,12 @@ h2.cach { margin-top: 36px; }
 .ghi-do { margin: -6px 0 14px; }
 .noi table img[src*="i.ytimg.com"] { width: 160px; max-width: none; margin: 0; }
 .ghi-nhom { max-width: 860px; margin: 0 0 12px; line-height: 1.6; color: var(--chu2); }
+
+/* Nghĩa tiếng Việt trong ngoặc (25/12/2026) */
+.nghia { color: var(--nhan-dam); font-weight: 600; }
+h1 .nghia { font-size: 19px; } h3 .nghia { font-size: .92em; }
+.dai-kenh .nut .nghia { font-weight: 500; color: var(--mo); } .dai-kenh .nut.chinh .nghia { color: #fff; }
+.dai-kenh .nut { white-space: normal; height: auto; min-height: 40px; }
+.noi.md table td, .noi.md table th, .noi.md table a { word-break: normal; overflow-wrap: normal; }
+.noi.md table td, .noi.md table th { min-width: 64px; }
+.noi.md table a[href*="youtu.be"], .noi.md table a[href*="watch"] { overflow-wrap: break-word; }
