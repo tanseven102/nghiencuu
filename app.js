@@ -196,6 +196,13 @@ async function trangKenh(ma) {
     ${ds.map((b) => dongBai(m, b)).join('') || '<div class="phu">Chưa có bài.</div>'}</div>`; };
   const dongBai = (m, b) => `<a class="dong-bai" href="#/du-an/${e(m)}/${e(b.muc)}"><span class="chip">${(MUC_TEN[b.muc] || { ten: b.muc }).ten}</span><span class="t">${b.ghim ? '📌 ' : ''}${e(b.tieu_de)}</span><span class="phu">${luc(b.sua_luc)}</span></a>`;
   const baiBia = k.du_an.flatMap((m) => dsBai(m).filter((b) => b.muc === 'thumbnail').map((b) => dongBai(m, b)));
+  // Video đối thủ (anh Tân 25/12/2026): bài <!--video-doi-thu:JSON-->, bang/video_doi_thu.py đẩy lên.
+  const dtKenh = k.du_an.map((m) => { const b = kho[m].bai.find((x) => x.tac_gia === 'may@tanseven' && String(x.noi_dung || '').startsWith('<!--video-doi-thu:')); try { return b ? JSON.parse(b.noi_dung.slice(18, b.noi_dung.indexOf('-->'))) : null; } catch (_) { return null; } }).filter(Boolean)[0];
+  const vw = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace('.', ',') + ' triệu' : n >= 1000 ? Math.round(n / 1000) + 'K' : String(n || 0));
+  const oDT = (x) => `<a class="o-dt" target="_blank" rel="noopener" href="https://youtu.be/${encodeURIComponent(x.id)}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(x.id)}/mqdefault.jpg" alt="" loading="lazy">
+    <div class="than-dt"><b class="view-dt">${vw(x.v)} view</b><span class="phu"> sau ${Math.max(1, Math.round((Date.now() / 1000 - x.ts) / 86400))} ngày</span>${x.tang ? `<div class="tang-dt">đang tăng ${vw(x.tang)} view mỗi ngày</div>` : ''}
+    <div class="vi-dt">${e(x.vi)}</div><div class="phu nho-chu">${e(x.t)}</div><div class="phu nho-chu">${e(x.k)}, ${vw(x.sub)} sub, dài ${x.phut} phút</div>${x.ghi ? `<div class="ghi-dt">${e(x.ghi)}</div>` : ''}</div></a>`;
+  const khoiDT = dtKenh ? `<h2 id="muc-dt" class="cach">⚔️ Video đối thủ <span class="phu">(${dtKenh.nhom.reduce((s, g) => s + g.v.length, 0)})</span></h2><p class="phu ghi-do">Đo ngày ${e(dtKenh.ngay)}. Bấm vào ảnh để xem video.</p>${dtKenh.nhom.map((g) => `<h3 class="ten-nhom">${e(g.ten)}</h3><div class="luoi-dt">${g.v.map(oDT).join('')}</div>`).join('')}` : '';
   const soBai = k.du_an.reduce((s, m) => s + dsBai(m).length, 0);
   khung(`<div class="dai-kenh" role="group" aria-label="Chọn kênh">${soKenh.map((x) => `<a class="nut ${x.ma === ma ? 'chinh' : ''}" ${x.ma === ma ? 'aria-current="page"' : ''} href="#/kenh/${e(x.ma)}">${e(x.ten)}</a>`).join('')}</div>
     <div class="dau-trang"><div class="dau-kenh">${LOGO_KENH(k)}<div><h1>${e(k.ten)}</h1><div class="phu">${e(k.goi)} · ${e(k.tieng)}. ${e(k.mo_ta)}</div></div></div>
@@ -204,6 +211,7 @@ async function trangKenh(ma) {
     ${can.length ? `<div class="luoi-phim">${phim(can)}</div>` : (baiBia.length ? '' : '<div class="rong gon">Không có bìa nào chờ vẽ.</div>')}
     ${baiBia.length ? `<div class="hop kho-bai"><h3>Bài viết về bìa</h3>${baiBia.join('')}</div>` : ''}
     ${xong.length ? `<details class="da-xong"><summary>Bìa đã làm (${xong.length})</summary><div class="luoi-phim">${phim(xong)}</div></details>` : ''}
+    ${khoiDT}
     <h2 id="muc-bai" class="cach">📚 Bài nghiên cứu và kế hoạch <span class="phu">(${soBai})</span></h2>
     ${k.du_an.map(khoiDA).join('') || '<div class="rong gon">Kênh này chưa có dự án nghiên cứu riêng.</div>'}
     ${k.chung.length ? `<details class="da-xong"><summary>Kho dùng chung với kênh khác</summary>${k.chung.map(khoiDA).join('')}</details>` : ''}`, 'kenh');

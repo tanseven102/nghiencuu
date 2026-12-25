@@ -287,3 +287,17 @@ h2.cach { margin-top: 36px; }
   .khung-bang { height: calc(100dvh - 160px); }
   .dong-bai { flex-wrap: wrap; } .dong-bai .t { flex: 1 0 100%; order: 3; }
 }
+
+/* Video đối thủ (25/12/2026) */
+.luoi-dt { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 14px; margin-bottom: 22px; }
+.o-dt { display: flex; flex-direction: column; min-width: 0; background: var(--mat); border: 1px solid var(--vien); border-radius: 12px; overflow: hidden; color: var(--chu); }
+.o-dt:hover { border-color: var(--nhan); text-decoration: none; }
+.o-dt img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: var(--mat2); }
+.than-dt { padding: 12px 14px 14px; display: flow-root; overflow-wrap: anywhere; }
+.view-dt { font-size: 17px; }
+.tang-dt { color: var(--xanh); font-weight: 600; font-size: 13.5px; }
+.vi-dt { font-weight: 600; margin: 8px 0 4px; line-height: 1.4; }
+.ghi-dt { margin-top: 8px; font-size: 13px; color: var(--chu2); background: var(--mat2); border-radius: 8px; padding: 7px 10px; }
+.ten-nhom { font-size: 15.5px; margin: 0 0 10px; }
+.ghi-do { margin: -6px 0 14px; }
+.noi table img[src*="i.ytimg.com"] { width: 160px; max-width: none; margin: 0; }
