@@ -173,6 +173,17 @@ function biaTheoKenh(j) {
   for (const k in ra) ra[k].sort((a, b) => b.moi - a.moi);
   return ra;
 }
+// Video đối thủ đã học của từng phim (anh Tân 26/12/2026): bài <!--dt-bia-->, bang/doi_thu_bia.py đẩy lên.
+function dtBiaCua(j) {
+  const b = j.bai.find((x) => x.tac_gia === 'may@tanseven' && x.sua_boi === 'may@tanseven' && String(x.noi_dung || '').startsWith('<!--dt-bia-->'));
+  try { return b ? JSON.parse(b.noi_dung.slice(13)) : {}; } catch (_) { return {}; }
+}
+const soView = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace('.', ',') + ' triệu' : n >= 1000 ? Math.round(n / 1000) + 'K' : String(n || 0));
+const hocDoiThu = (ds) => (ds && ds.length ? `<div class="hoc-dt"><b>Video đối thủ để học (${ds.length})</b>${ds.map((x) => { const l = 'https://youtu.be/' + encodeURIComponent(x.id), ng = String(x.ngay); return `<div class="dong-dt">
+    <a target="_blank" rel="noopener" href="${l}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(x.id)}/mqdefault.jpg" alt="Bìa của ${e(x.k)}" loading="lazy"></a>
+    <div><a target="_blank" rel="noopener" href="${l}">${kemNghia(x.t, x.vi)}</a>
+    <div class="phu nho-chu"><b>${soView(x.v)} view</b>, đăng ${e(ng.slice(6, 8) + '/' + ng.slice(4, 6) + '/' + ng.slice(0, 4))}, ${e(x.k)}, ${soView(x.sub)} sub, dài ${e(x.phut)} phút</div>
+    ${x.bia ? `<div class="nho-chu"><b>Bìa:</b> ${e(x.bia)}</div>` : ''}${x.cach ? `<div class="nho-chu"><b>Cách làm:</b> ${e(x.cach)}</div>` : ''}</div></div>`; }).join('')}<div class="phu nho-chu">View đo ngày ${e(ds[0].do)}.</div></div>` : '');
 // Windows không vẽ được cờ emoji (chỉ hiện chữ US) → dùng ô chữ mã nước.
 const maNuoc = (k) => [...k.co].map((c) => String.fromCharCode(c.codePointAt(0) - 127397)).join('');
 const LOGO_KENH = (k) => `<span class="co-kenh" aria-hidden="true">${e(maNuoc(k))}</span>`;
@@ -205,7 +216,7 @@ async function trangKenh(ma) {
   const cacDA = [...new Set([BANG_DU_AN, ...k.du_an, ...k.chung])], tai = await Promise.all(cacDA.map((m) => goi('du_an', { ma: m })));
   if (!toi) toi = (await goi('toi')).nguoi;
   if (location.hash.replace(/^#\/?/, '').split('/')[1] !== ma) return;   // anh đã bấm sang kênh khác trong lúc tải
-  const kho = Object.fromEntries(cacDA.map((m, i) => [m, tai[i]])), bia = biaTheoKenh(kho[BANG_DU_AN])[ma] || [];
+  const kho = Object.fromEntries(cacDA.map((m, i) => [m, tai[i]])), bia = biaTheoKenh(kho[BANG_DU_AN])[ma] || [], dtBia = dtBiaCua(kho[BANG_DU_AN]);
   const nhom = (ds) => { const g = {}; ds.forEach((o) => (g[o.ma] ||= []).push(o)); return Object.entries(g); };
   const moi = (o) => o.tt === 've' && Date.now() / 1000 - o.moi < 172800;
   const NHAN = { ve: ['Phim xong, chờ vẽ bìa', 'do'], dung: ['Phim đang dựng', 'vang'], xong: ['Đã có bìa', 'xanh'] };
@@ -215,7 +226,7 @@ async function trangKenh(ma) {
     ${o.chu ? `<div>Chữ trên bìa: <b>${e(o.chu)}</b> <span class="phu">(${e(o.nghia)})</span></div>` : ''}
     <div class="hang">${o.lenh ? `<button class="nut chinh" data-chep="${e(o.t2)}">Chép câu lệnh</button>` : '<span class="phu">Chưa có câu lệnh.</span>'}${o.tt !== 'xong' ? `<button class="nut" data-lam="${e(o.t2)}">Đã làm</button>` : ''}</div>
     ${o.lenh ? `<details><summary>Đọc câu lệnh</summary><pre>${e(o.lenh)}</pre></details>` : ''}<div class="phu nho-chu">Lưu ảnh tên ${e(o.t2)}.jpg</div></div>`;
-  const phim = (ds) => nhom(ds).map(([m, os]) => { return `<section class="hop phim-bia ${os.length > 1 ? 'rong-cot' : ''}"><h3><span class="mono">${e(m)}</span> ${kemNghia(os[0].td, os[0].tdVi)}</h3><div class="luoi-bia">${os.map((o) => oBia(o, os.length > 1)).join('')}</div></section>`; }).join('');
+  const phim = (ds) => nhom(ds).map(([m, os]) => { return `<section class="hop phim-bia ${os.length > 1 ? 'rong-cot' : ''} ${dtBia[m] ? 'co-dt' : ''}"><h3><span class="mono">${e(m)}</span> ${kemNghia(os[0].td, os[0].tdVi)}</h3>${hocDoiThu(dtBia[m])}<div class="luoi-bia">${os.map((o) => oBia(o, os.length > 1)).join('')}</div></section>`; }).join('');
   const can = bia.filter((o) => o.tt !== 'xong'), xong = bia.filter((o) => o.tt === 'xong');
   const dsBai = (m) => kho[m].bai.filter((b) => !baiAn(b)).sort((a, b) => (b.ghim - a.ghim) || String(b.sua_luc).localeCompare(String(a.sua_luc)));
   const khoiDA = (m) => { const d = kho[m].du_an, ds = dsBai(m); return `<div class="hop kho-bai"><div class="hang dau-kho"><h3>${e(d.ten)}</h3><a class="nut nho" href="#/du-an/${e(m)}">Mở cả dự án</a></div>
@@ -645,6 +656,7 @@ async function trangBang(tab) {
   try { window.__biaXong = bx ? JSON.parse(bx.noi_dung.slice(BX_DAU.length)) : []; } catch (e) { window.__biaXong = []; }
   window.__luuBiaXong = luuBiaXong;
   // Nút «Xoá» ô thumbnail (anh Tân 21/12/2026): chỉ ẨN ô/video khỏi tab Thumbnail, lưu thành 1 bài <!--bia-an--> (["V008-MY-BIA-ANH", "ma:V007", …]).
+  window.__dtBia = dtBiaCua(j);
   const BA_DAU = '<!--bia-an-->', ba = j.bai.find((x) => String(x.noi_dung || '').startsWith(BA_DAU));
   try { window.__biaAn = ba ? JSON.parse(ba.noi_dung.slice(BA_DAU.length)) : []; } catch (e) { window.__biaAn = []; }
   window.__luuBiaAn = async (ds) => {
@@ -673,7 +685,7 @@ async function trangBang(tab) {
     tab: (t) => { try { history.replaceState(null, '', '#/bang/' + t); } catch (_) { /* bỏ */ } },
   };
   $t.classList.add('rong-het');
-  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=10${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
+  $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=11${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
 // ───────── điều hướng ─────────
