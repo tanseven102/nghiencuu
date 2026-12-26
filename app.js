@@ -333,7 +333,7 @@ async function trangChu() {
   khung('<div class="dang-tai">Đang tải dự án…</div>', 'du_an');
   const j = await goi('tong_quan');
   toi = j.nguoi;
-  j.du_an = j.du_an.filter((d) => d.ma !== SO_KENH);
+  j.du_an = j.du_an.filter((d) => d.ma !== SO_KENH && d.ma !== BANG_DU_AN);   // 26/12/2026: anh Tân bỏ kênh này khỏi web; dữ liệu giữ vì bảng câu lệnh bìa mọi kênh nằm trong đó
   const the = j.du_an.map((d) => {
     const dem = d.dem || {}, xong = MUC.filter((m) => dem[m.ma] || (m.ma === 'tai_lieu' && Number(d.so_tep))).length;
     const tt = TRANG_THAI[d.trang_thai] || TRANG_THAI.dang_nghien_cuu;
@@ -348,7 +348,7 @@ async function trangChu() {
         <div class="chan"><span>${so(Object.values(dem).reduce((a, b) => a + Number(b), 0))} bài · ${so(d.so_tep)} tệp</span><span>Cập nhật ${luc(d.sua_luc)}</span></div>
       </div></a>`;
   }).join('');
-  const hd = j.hoat_dong.filter((h) => (h.chi_tiet || {}).du_an !== SO_KENH && (h.chi_tiet || {}).ma !== SO_KENH && !/^Sổ kênh/.test((h.chi_tiet || {}).ten || '')).map((h) => {
+  const hd = j.hoat_dong.filter((h) => (h.chi_tiet || {}).du_an !== SO_KENH && (h.chi_tiet || {}).du_an !== BANG_DU_AN && (h.chi_tiet || {}).ma !== BANG_DU_AN && (h.chi_tiet || {}).ma !== SO_KENH && !/^Sổ kênh/.test((h.chi_tiet || {}).ten || '')).map((h) => {
     const c = h.chi_tiet || {};
     const vat = c.tieu_de ? `«${e(c.tieu_de)}»` : c.ten ? `«${e(c.ten)}»` : c.email ? e(c.email) : '';
     const noi = c.du_an && c.ten_du_an ? ` trong <a href="#/du-an/${e(c.du_an)}">${e(c.ten_du_an)}</a>` : '';
@@ -356,7 +356,7 @@ async function trangChu() {
   }).join('') || '<div class="phu">Chưa có hoạt động.</div>';
   const demKenh = {};
   j.du_an.forEach((d) => { const k = kenhCua(d); demKenh[k] = (demKenh[k] || 0) + 1; });
-  const cacNut = [{ ma: '', ten: 'TẤT CẢ' }, ...KENH, ...(demKenh.khac ? [{ ma: 'khac', ten: 'KÊNH KHÁC' }] : [])];
+  const cacNut = [{ ma: '', ten: 'TẤT CẢ' }, ...KENH.filter((k) => k.ma !== 'viet' || demKenh.viet), ...(demKenh.khac ? [{ ma: 'khac', ten: 'KÊNH KHÁC' }] : [])];
   if (!cacNut.some((k) => k.ma === locKenh)) locKenh = '';
   const nutLoc = cacNut.map((k) => `<button type="button" class="nut" data-loc="${k.ma}">${k.ten} <span class="so">${k.ma ? demKenh[k.ma] || 0 : j.du_an.length}</span></button>`).join('');
   khung(`
