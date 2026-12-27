@@ -274,6 +274,7 @@ function khung(noi, dang) {
         <a href="#/du-an/${TONG_QUAN}" class="${dang === 'tong' ? 'dang' : ''}">Nghiên cứu tổng quan</a>
         <a href="#/du-an" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
         <a href="#/bang" class="${dang === 'bang' ? 'dang' : ''}">Bảng kiểm soát</a>
+        <a href="#/ve" class="${dang === 've' ? 'dang' : ''}">Bảng trắng</a>
         <a href="#/team" class="${dang === 'team' ? 'dang' : ''}">Team</a>
       </nav>
       ${soKenh.length ? `<select id="chonKenh" class="chon-kenh" aria-label="Chọn kênh"><option value="">📺 Chọn kênh…</option>${soKenh.map((k) => `<option value="${e(k.ma)}" ${k.ma === kenhMo ? 'selected' : ''}>${e(k.ten)} · ${e(k.goi)}</option>`).join('')}</select>` : ''}
@@ -688,20 +689,65 @@ async function trangBang(tab) {
   $t.innerHTML = `<iframe class="khung-bang" src="bang.html?v=11${['tim', 'nb', 'bia', 'giao', 'gui'].includes(tab) ? '#' + tab : ''}" title="Bảng kiểm soát nội dung kênh du lịch" allow="clipboard-write"></iframe>`;
 }
 
+// ───────── Bảng trắng kiểu Miro (anh Tân 27/12/2026) ─────────
+// Bộ vẽ ở ve/ (mã nguồn ../bang-trang, node build.mjs). Mặc định chỉ chủ bảng thấy, bấm Chia sẻ thì team xem được.
+async function trangVeDs() {
+  kenhMo = '';
+  khung('<div class="dang-tai">Đang tải bảng…</div>', 've');
+  const { bang } = await goi('ve_ds'), $t = document.querySelector('.trang');
+  const the = (b) => `<div class="the ve-the"><a class="ve-xem" href="#/ve/${e(b.id)}" aria-label="Mở bảng ${e(b.ten)}">${b.xem ? `<img src="${e(b.xem)}" alt="" loading="lazy">` : '<span>Chưa có hình</span>'}</a>
+    <div class="than"><h3><a href="#/ve/${e(b.id)}">${e(b.ten)}</a></h3>
+    <div class="hang"><span class="chip ${b.chia_se ? 'xanh' : ''}">${!b.cua_toi ? 'Của ' + e(tenNguoi(b.ten_chu, b.chu)) : b.chia_se ? 'Team xem được' : 'Chỉ mình bạn'}</span>${b.tao_boi === 'may@tanseven' ? '<span class="chip tim">Claude vẽ</span>' : ''}<span class="phu">${luc(b.sua_luc)}</span>
+    ${b.cua_toi ? `<button class="nut nhe nho do" data-xoa-ve="${e(b.id)}" data-ten="${e(b.ten)}">Xoá</button>` : ''}</div></div></div>`;
+  $t.innerHTML = `<h1>Bảng trắng</h1><p class="phu">Vẽ mô hình, dán giấy nhớ, nối mũi tên. Bảng tự lưu và chỉ mình bạn thấy cho tới khi bấm Chia sẻ. Claude trên máy chính đọc được mọi bảng.</p>
+    <div class="hang ve-tao"><button class="nut chinh" data-tao="chin_o" data-ten="Mô hình kinh doanh">+ Mô hình kinh doanh 9 ô</button><button class="nut" data-tao="dong_tien" data-ten="Đường đi của khách và tiền">+ Đường đi của khách và tiền</button><button class="nut" data-tao="trong" data-ten="Bảng mới">+ Bảng trống</button></div>
+    ${bang.length ? `<div class="ve-luoi">${bang.map(the).join('')}</div>` : '<div class="rong">Chưa có bảng nào. Bấm một nút ở trên để bắt đầu.</div>'}`;
+  $t.querySelectorAll('[data-tao]').forEach((x) => (x.onclick = async () => {
+    x.disabled = true;
+    try { const j = await goi('ve_tao', { ten: x.dataset.ten, canh: JSON.stringify({ khuon: x.dataset.tao, elements: [] }) }); location.hash = '#/ve/' + j.bang.id; } catch (err) { x.disabled = false; bao(err.message); }
+  }));
+  $t.querySelectorAll('[data-xoa-ve]').forEach((x) => (x.onclick = async () => {
+    if (!confirm(`Xoá bảng «${x.dataset.ten}»?`)) return;
+    try { await goi('ve_sua', { id: x.dataset.xoaVe, xoa: true }); bao('Đã xoá bảng'); trangVeDs(); } catch (err) { bao(err.message); }
+  }));
+}
+function trangVe(id) {
+  kenhMo = '';
+  khung('', 've');
+  const $t = document.querySelector('.trang'); $t.classList.add('rong-het');
+  window.__ve = { goi, bao, id, toiNen: document.documentElement.dataset.nen === 'toi', ra: () => (location.hash = '#/ve'), mo: (m) => { window.__ve.roi = null; location.hash = '#/ve/' + m; } };
+  $t.innerHTML = '<iframe class="khung-bang" src="ve/ve.html?v=1" title="Bảng trắng" allow="clipboard-read; clipboard-write; fullscreen"></iframe>';
+}
+
 // ───────── điều hướng ─────────
 // #/du-an/<mã>/<mục>/<vài chữ đầu tiêu đề> → cuộn tới đúng bài đó
 function toiBai(chu) {
   const b = [...document.querySelectorAll('article.bai')].find((x) => x.querySelector('h3').textContent.includes(chu));
   if (b) b.scrollIntoView({ block: 'start' });
 }
-async function diTheoDuong() {
+// Mở trang lần lượt: bấm tab nhanh thì trang cũ tải xong không đè lên trang mới
+let hangDuong = Promise.resolve(), luotDuong = 0;
+function diTheoDuong() {
+  const l = ++luotDuong;
+  return (hangDuong = hangDuong.then(() => (l === luotDuong ? moDuong() : null), () => null));
+}
+async function moDuong() {
   if (!phien) return manDangNhap();
+  // Đang mở bảng trắng mà rời đi: lưu nốt đã; chưa lưu được thì ở lại (trừ khi người dùng chịu bỏ)
+  if (window.__ve) {
+    const ve = window.__ve, veDo = '#/ve/' + ve.id;
+    if (location.hash === veDo) return;
+    if (ve.roi && !(await ve.roi()) && !confirm('Bảng trắng chưa lưu được. Vẫn rời đi và bỏ phần chưa lưu?')) { history.replaceState(null, '', veDo); return; }
+    if (window.__ve === ve) window.__ve = null;
+  }
   const p = location.hash.replace(/^#\/?/, '').split('/');
   try {
     if (!daTaiSo) await taiSoKenh();
     if (p[0] === 'du-an' && p[1]) { await trangDuAn(decodeURIComponent(p[1]), p[2]); if (p[3]) toiBai(decodeURIComponent(p[3])); }
     else if (p[0] === 'team') await trangTeam();
     else if (p[0] === 'bang') await trangBang(p[1]);
+    else if (p[0] === 've' && p[1]) trangVe(p[1]);
+    else if (p[0] === 've') await trangVeDs();
     else if (p[0] === 'du-an') await trangChu();
     else if (p[0] === 'kenh' && p[1]) await trangKenh(decodeURIComponent(p[1]));
     else if (soKenh.length) await trangKenhDs();

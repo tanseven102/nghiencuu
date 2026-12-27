@@ -330,3 +330,11 @@ article.bai { scroll-margin-top: 72px; }
 .dong-dt img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; display: block; }
 .dong-dt > div > a { font-weight: 600; } .dong-dt .nho-chu { margin-top: 4px; }
 @media (max-width: 560px) { .dong-dt { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+/* ── Bảng trắng (27/12/2026) ── */
+.ve-tao { margin: 18px 0 22px; flex-wrap: wrap; }
+.ve-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.ve-the { padding: 0; overflow: hidden; }
+.ve-xem { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: #fff; border-bottom: 1px solid var(--vien); color: #73737f; }
+.ve-xem img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ve-the .than { padding: 12px 14px; } .ve-the h3 { margin: 0 0 8px; font-size: 15px; } .ve-the h3 a { color: var(--chu); }

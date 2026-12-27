@@ -1,0 +1,2 @@
+Excalidraw (github.com/excalidraw/excalidraw) và các thư viện hình ở github.com/excalidraw/excalidraw-libraries: giấy phép MIT.
+
