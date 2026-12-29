@@ -147,12 +147,12 @@ let soKenh = [], kenhMo = '', daTaiSo = false;
 async function taiSoKenh() {
   try {
     const so = await goi('du_an', { ma: SO_KENH }), b = so.bai.find((x) => String(x.noi_dung || '').startsWith(SK_DAU));
-    datNghia(docDau(so, '<!--nghia-->') || {});
+    datNghia(docDau(so, '<!--nghia-->') || {}); datTD(so);
     soKenh = b ? JSON.parse(b.noi_dung.slice(SK_DAU.length)) : []; daTaiSo = true;
   } catch (err) { if (!phien) throw err; soKenh = []; }
 }
 const kenhCuaDuAn = (ma) => soKenh.filter((k) => k.du_an.includes(ma) || k.chung.includes(ma));
-const baiAn = (b) => laBang(b) || /^<!--(dt-|bia-xong|bia-an|so-kenh|nghia)/.test(String(b.noi_dung || ''));
+const baiAn = (b) => laBang(b) || /^<!--(dt-|bia-xong|bia-an|so-kenh|nghia|tien-do)/.test(String(b.noi_dung || ''));
 const docDau = (j, dau) => { const b = j.bai.find((x) => String(x.noi_dung || '').startsWith(dau)); try { return b ? JSON.parse(b.noi_dung.slice(dau.length)) : null; } catch (_) { return null; } };
 // Câu lệnh bìa của từng kênh, lấy từ bảng kiểm soát; bỏ ô anh đã xoá, đánh dấu ô anh đã làm.
 function tdPhim(v, o) {
@@ -189,23 +189,67 @@ const maNuoc = (k) => [...k.co].map((c) => String.fromCharCode(c.codePointAt(0) 
 const LOGO_KENH = (k) => `<span class="co-kenh" aria-hidden="true">${e(maNuoc(k))}</span>`;
 const ttKenh = (k) => { const t = TRANG_THAI[k.tt] || TRANG_THAI.dang_lam; return `<span class="chip ${t[1]}">${t[0]}</span>`; };
 
+// ───────── video đang làm (anh Tân 29/12/2026: «để anh để ý xem kênh nào chưa có video») ─────────
+// Bài <!--tien-do--> trong so-kenh, máy chính đo và đẩy 2 phút một lần (bang/tien_do.py). % tính theo bước đã xong.
+let td = null, tdLuc = 0;
+function datTD(so) { td = docDau(so, '<!--tien-do-->'); tdLuc = Date.now(); }
+async function taiTD(tuoi = 45000) { if (Date.now() - tdLuc > tuoi) datTD(await goi('du_an', { ma: SO_KENH })); }
+const ngayVN = (t) => Math.floor((t + 25200) / 86400), gioVN = (t) => { const d = new Date((t + 25200) * 1000).toISOString(); return d.slice(11, 16) + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7); };
+function tdKenh(ma) {
+  const x = td && td.kenh.find((k) => k.ma === ma); if (!x) return null;
+  const nay = Date.now() / 1000, h = ngayVN(nay), sap = x.lich.filter((l) => l[0] > nay), lam = x.viec.filter((v) => v.tt !== 'cho'), xong = lam.filter((v) => v.tt === 'xong');
+  const r = { ...x, sap, homNay: x.lich.filter((l) => ngayVN(l[0]) === h).length, mai: x.lich.filter((l) => ngayVN(l[0]) === h + 1).length };
+  if (sap.length) return { ...r, muc: 2, mau: 'xanh', nhan: 'Đã có video, lên lúc ' + gioVN(sap[0][0]) };
+  if (xong.length) return { ...r, muc: 1, mau: 'vang', nhan: 'Có video xong, chưa hẹn giờ' };
+  if (lam.length) return { ...r, muc: 1, mau: 'vang', nhan: 'Chưa hẹn giờ, đang làm ' + lam[0].pt + '%' };
+  return { ...r, muc: 0, mau: 'do', nhan: x.viec.length ? 'Chưa có video kế tiếp, còn xếp hàng' : 'Chưa có video kế tiếp' };
+}
+const soTrong = () => (td ? soKenh.filter((k) => (tdKenh(k.ma) || {}).muc === 0).length : 0);
+const dongTD = (v) => { const im = v.tt === 'dung'; return `<div class="dong-td ${v.tt}"><div class="dau-td"><span><span class="mono">${e(v.ma)}</span> ${v.td ? kemNghia(v.td) : ''}</span><b class="pt">${v.pt}%</b></div>
+  <div class="tien-do" role="progressbar" aria-valuenow="${v.pt}" aria-valuemin="0" aria-valuemax="100" aria-label="${e(v.ma)}"><i style="width:${v.pt}%"></i></div>
+  <div class="phu nho-chu">${e(v.buoc)}${v.may ? ', máy ' + e(v.may) : ''}${im ? `. <b class="im">Đứng im từ ${gioVN(v.luc)}</b>` : ''}</div></div>`; };
+const khoiTD = (x) => (x.viec.length ? x.viec.map(dongTD).join('') : '<div class="phu">Không có video nào đang làm.</div>');
+const dongLich = (x) => x.sap.map((l) => `<div class="nho-chu lich-td">⏰ <b>${gioVN(l[0])}</b> ${l[1] ? kemNghia(l[1]) : e(l[2])}</div>`).join('');
+async function trangTD(lai) {
+  kenhMo = '';
+  if (!lai) khung('<div class="dang-tai">Đang tải…</div>', 'td');
+  await taiTD(lai ? 0 : 20000);
+  if (!toi) toi = (await goi('toi')).nguoi;
+  if (location.hash !== '#/dang-lam') return;
+  if (!td) return khung('<div class="rong">Chưa có số đo. Máy chính chưa gửi lên.</div>', 'td');
+  const ds = soKenh.map((k) => ({ k, x: tdKenh(k.ma) })).filter((o) => o.x).sort((a, b) => a.x.muc - b.x.muc), dem = (m) => ds.filter((o) => o.x.muc === m).length;
+  const cu = Math.round((Date.now() / 1000 - td.luc) / 60), y = window.scrollY;
+  const the = ({ k, x }) => `<section class="hop the-td muc-${x.muc}"><a class="dau-kenh" href="#/kenh/${e(k.ma)}">${LOGO_KENH(k)}<div><h3>${kemNghia(k.ten, k.nghia)}</h3><div class="goi-kenh">${e(k.goi)}</div></div></a>
+    <div class="hang-chip"><span class="chip ${x.mau} to">${e(x.nhan)}</span></div>
+    <div class="nho-chu">Hôm nay: <b>${x.homNay || 'không có'}${x.homNay ? ' video' : ''}</b>. Ngày mai: <b class="${x.mai ? '' : 'thieu'}">${x.mai ? x.mai + ' video' : 'chưa có'}</b></div>
+    ${dongLich(x)}<div class="ds-td">${khoiTD(x)}</div></section>`;
+  khung(`<div class="dau-trang"><div><h1>Video đang làm</h1><div class="phu">Đo lúc ${gioVN(td.luc)}, trang tự cập nhật mỗi phút. Kênh chưa có video nằm trên cùng.</div></div></div>
+    ${cu > 25 ? `<div class="hop bao-cu">⚠️ Số này đã cũ ${cu >= 120 ? Math.round(cu / 60) + ' giờ' : cu + ' phút'}. Máy chính có thể đang tắt hoặc mất mạng.</div>` : ''}${td.hong ? `<div class="hop bao-cu">${e(td.hong)}</div>` : ''}
+    <div class="tong-td"><div class="do"><b>${dem(0)}</b> kênh chưa có video kế tiếp</div><div class="vang"><b>${dem(1)}</b> kênh chưa hẹn giờ</div><div class="xanh"><b>${dem(2)}</b> kênh đã có video hẹn giờ</div></div>
+    <div class="luoi luoi-td">${ds.map(the).join('')}</div>
+    <p class="phu nho-chu">% tính theo bước đã xong (viết lời, đọc giọng, lấy cảnh, dựng, soát), không phải số phút còn lại. Video đăng tay ngoài sổ thì trang chưa biết.</p>`, 'td');
+  if (lai) window.scrollTo(0, y);
+}
+setInterval(() => { if (phien && location.hash === '#/dang-lam' && !document.hidden) trangTD(true).catch(() => {}); }, 60000);
+
 async function trangKenhDs() {
   kenhMo = '';
   khung('<div class="dang-tai">Đang tải kênh…</div>', 'kenh');
-  const [tq, j] = await Promise.all([goi('tong_quan'), goi('du_an', { ma: BANG_DU_AN })]);
+  const [tq, j] = await Promise.all([goi('tong_quan'), goi('du_an', { ma: BANG_DU_AN }), taiTD().catch(() => {})]);
   toi = tq.nguoi;
   const bia = biaTheoKenh(j), dem = Object.fromEntries(tq.du_an.map((d) => [d.ma, Object.values(d.dem || {}).reduce((a, b) => a + Number(b), 0)]));
   dem[BANG_DU_AN] = j.bai.filter((b) => !baiAn(b)).length;
   const the = soKenh.map((k) => {
-    const cho = (bia[k.ma] || []).filter((o) => o.tt === 've').length, bai = k.du_an.reduce((s, m) => s + (dem[m] || 0), 0);
+    const x = tdKenh(k.ma), cho = (bia[k.ma] || []).filter((o) => o.tt === 've').length, bai = k.du_an.reduce((s, m) => s + (dem[m] || 0), 0);
     return `<a class="the the-kenh ${k.tt === 'tam_dung' ? 'nghi' : ''}" href="#/kenh/${e(k.ma)}"><div class="than">
       <div class="dau-kenh">${LOGO_KENH(k)}<div><h3>${kemNghia(k.ten, k.nghia)}</h3><div class="goi-kenh">${e(k.goi)}</div></div></div>
       <div class="mt">${e(k.mo_ta)}</div>
       <div class="hang-chip">${ttKenh(k)}<span class="chip ${cho ? 'do' : ''}">🖼️ ${cho ? cho + ' bìa chờ vẽ' : 'Không có bìa chờ'}</span>${bai ? `<span class="chip">📚 ${bai} bài</span>` : ''}</div>
+      ${x ? `<div class="td-nho"><span class="chip ${x.mau}">${e(x.nhan)}</span>${x.viec.slice(0, 3).map((v) => `<div class="mot-td ${v.tt}"><span class="mono">${e(v.ma)}</span><div class="tien-do"><i style="width:${v.pt}%"></i></div><b>${v.pt}%</b></div>`).join('')}</div>` : ''}
       <span class="nut chinh vao-kenh">Vào làm việc</span></div></a>`;
   }).join('') || '<div class="rong">Chưa có sổ kênh.</div>';
   khung(`<div class="dau-trang"><div><h1>Chọn kênh</h1><div class="phu">${soKenh.length} kênh. Bấm vào kênh nào là thấy câu lệnh bìa và bài nghiên cứu của riêng kênh đó.</div></div>
-    <div class="hang"><a class="nut chinh" href="#/du-an/${TONG_QUAN}">🧭 Nghiên cứu tổng quan</a><a class="nut" href="#/du-an">Tất cả dự án nghiên cứu</a></div></div><div class="luoi luoi-kenh">${the}</div>`, 'kenh');
+    <div class="hang"><a class="nut ${soTrong() ? 'nut-do' : 'chinh'}" href="#/dang-lam">🎬 Video đang làm${soTrong() ? ` (${soTrong()} kênh trống)` : ''}</a><a class="nut chinh" href="#/du-an/${TONG_QUAN}">🧭 Nghiên cứu tổng quan</a><a class="nut" href="#/du-an">Tất cả dự án nghiên cứu</a></div></div><div class="luoi luoi-kenh">${the}</div>`, 'kenh');
 }
 
 async function trangKenh(ma) {
@@ -213,7 +257,7 @@ async function trangKenh(ma) {
   if (!k) { location.hash = '#/'; return; }
   kenhMo = ma; localStorage.setItem('nc_kenh_mo', ma);
   khung('<div class="dang-tai">Đang mở kênh…</div>', 'kenh');
-  const cacDA = [...new Set([BANG_DU_AN, ...k.du_an, ...k.chung])], tai = await Promise.all(cacDA.map((m) => goi('du_an', { ma: m })));
+  const cacDA = [...new Set([BANG_DU_AN, ...k.du_an, ...k.chung])], tai = await Promise.all(cacDA.map((m) => goi('du_an', { ma: m }))); await taiTD().catch(() => {});
   if (!toi) toi = (await goi('toi')).nguoi;
   if (location.hash.replace(/^#\/?/, '').split('/')[1] !== ma) return;   // anh đã bấm sang kênh khác trong lúc tải
   const kho = Object.fromEntries(cacDA.map((m, i) => [m, tai[i]])), bia = biaTheoKenh(kho[BANG_DU_AN])[ma] || [], dtBia = dtBiaCua(kho[BANG_DU_AN]);
@@ -244,7 +288,8 @@ async function trangKenh(ma) {
   khung(`<div class="dai-kenh" role="group" aria-label="Chọn kênh">${soKenh.map((x) => `<a class="nut ${x.ma === ma ? 'chinh' : ''}" ${x.ma === ma ? 'aria-current="page"' : ''} href="#/kenh/${e(x.ma)}">${e(x.ten)} <span class="nghia">(${e(x.goi.split(',')[0])})</span></a>`).join('')}</div>
     <div class="dau-trang"><div class="dau-kenh">${LOGO_KENH(k)}<div><h1>${kemNghia(k.ten, k.nghia)}</h1><div class="phu">${e(k.goi)} · ${e(k.tieng)}. ${e(k.mo_ta)}</div></div></div>
       <div class="hang">${ttKenh(k)}<a class="nut" target="_blank" rel="noopener" href="https://www.youtube.com/${encodeURIComponent(k.yt)}">Xem trên YouTube</a></div></div>
-    <h2 id="muc-bia">🖼️ Câu lệnh vẽ bìa <span class="phu">(${can.length})</span></h2>
+    ${tdKenh(ma) ? `<h2>🎬 Video đang làm</h2><div class="hop the-td muc-${tdKenh(ma).muc}"><div class="hang-chip"><span class="chip ${tdKenh(ma).mau} to">${e(tdKenh(ma).nhan)}</span></div>${dongLich(tdKenh(ma))}<div class="ds-td">${khoiTD(tdKenh(ma))}</div></div>` : ''}
+    <h2 id="muc-bia" class="cach">🖼️ Câu lệnh vẽ bìa <span class="phu">(${can.length})</span></h2>
     ${can.length ? `<div class="luoi-phim">${phim(can)}</div>` : (baiBia.length ? '' : '<div class="rong gon">Không có bìa nào chờ vẽ.</div>')}
     ${baiBia.length ? `<div class="hop kho-bai"><h3>Bài viết về bìa</h3>${baiBia.join('')}</div>` : ''}
     ${xong.length ? `<details class="da-xong"><summary>Bìa đã làm (${xong.length})</summary><div class="luoi-phim">${phim(xong)}</div></details>` : ''}
@@ -271,6 +316,7 @@ function khung(noi, dang) {
       <a class="logo" href="#/"><span class="dau">NC</span><span>T-NGHIÊN CỨU <small>· Tân Seven</small></span></a>
       <nav class="giua">
         <a href="#/" class="${dang === 'kenh' ? 'dang' : ''}">Kênh</a>
+        <a href="#/dang-lam" class="${dang === 'td' ? 'dang' : ''}">Đang làm${soTrong() ? ` <span class="dem-do">${soTrong()}</span>` : ''}</a>
         <a href="#/du-an/${TONG_QUAN}" class="${dang === 'tong' ? 'dang' : ''}">Nghiên cứu tổng quan</a>
         <a href="#/du-an" class="${dang === 'du_an' ? 'dang' : ''}">Dự án</a>
         <a href="#/bang" class="${dang === 'bang' ? 'dang' : ''}">Bảng kiểm soát</a>
@@ -744,6 +790,7 @@ async function moDuong() {
   try {
     if (!daTaiSo) await taiSoKenh();
     if (p[0] === 'du-an' && p[1]) { await trangDuAn(decodeURIComponent(p[1]), p[2]); if (p[3]) toiBai(decodeURIComponent(p[3])); }
+    else if (p[0] === 'dang-lam') await trangTD();
     else if (p[0] === 'team') await trangTeam();
     else if (p[0] === 'bang') await trangBang(p[1]);
     else if (p[0] === 've' && p[1]) trangVe(p[1]);
